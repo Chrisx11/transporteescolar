@@ -329,8 +329,9 @@ function EscolherPontos({
 }) {
   // Só os pontos da linha da viagem (os sem linha definida servem às duas).
   const daLinha = (p: PontoOpcao) => !p.linha || p.linha === linha;
-  const deEmbarque = pontos.filter((p) => p.cidade === cidadeEmbarque && daLinha(p));
-  const deDesembarque = pontos.filter((p) => p.cidade === cidadeDesembarque && daLinha(p));
+  // Cada ponto diz se serve para embarcar, para descer ou para os dois.
+  const deEmbarque = pontos.filter((p) => p.cidade === cidadeEmbarque && daLinha(p) && p.embarque !== false);
+  const deDesembarque = pontos.filter((p) => p.cidade === cidadeDesembarque && daLinha(p) && p.desembarque !== false);
   const valido = (id: string, lista: PontoOpcao[]) => (lista.some((p) => p.id === id) ? id : "");
   const [embarque, setEmbarque] = useState(valido(inicial.embarque, deEmbarque));
   const [desembarque, setDesembarque] = useState(valido(inicial.desembarque, deDesembarque));

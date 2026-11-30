@@ -20,6 +20,8 @@ type Ponto = {
   ordem: number;
   ativo: boolean;
   linha: "campos" | "itaperuna" | null;
+  embarque: boolean;
+  desembarque: boolean;
 };
 
 const GRUPOS: { chave: string; titulo: string; ajuda: string; filtro: (p: Ponto) => boolean }[] = [
@@ -96,6 +98,10 @@ export default async function PaginaPontos({ searchParams }: { searchParams: Pro
                           <td>{p.ordem}</td>
                           <td className="font-medium">
                             {p.nome} {!p.ativo && <Selo>inativo</Selo>}
+                            <span className="mt-0.5 flex gap-1">
+                              {p.embarque && <Selo cor="verde">embarque</Selo>}
+                              {p.desembarque && <Selo cor="azul">desembarque</Selo>}
+                            </span>
                           </td>
                           <td>{p.endereco}</td>
                           <td>
@@ -165,6 +171,17 @@ export default async function PaginaPontos({ searchParams }: { searchParams: Pro
                 <Entrada name="lng" inputMode="decimal" defaultValue={atual?.lng ?? ""} placeholder="-41.69" />
               </Campo>
             </div>
+            <fieldset className="flex flex-col gap-1.5 text-sm">
+              <legend className="mb-1 font-medium text-slate-700">Serve para</legend>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" name="embarque" defaultChecked={atual?.embarque ?? true} className="size-4 accent-azul-600" />
+                Embarque <span className="text-xs text-slate-500">(Italva: na ida · cidade: na volta)</span>
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" name="desembarque" defaultChecked={atual?.desembarque ?? true} className="size-4 accent-azul-600" />
+                Desembarque <span className="text-xs text-slate-500">(cidade: na ida · Italva: na volta)</span>
+              </label>
+            </fieldset>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="ativo" defaultChecked={atual?.ativo ?? true} className="size-4 accent-azul-600" />
               Ponto ativo

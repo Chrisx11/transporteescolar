@@ -26,7 +26,10 @@ export async function salvarPonto(_: Estado, fd: FormData): Promise<Estado> {
       lng: numeroOuNulo(campo(fd, "lng"), "Longitude"),
       ordem: Number(campo(fd, "ordem") ?? 0),
       ativo: fd.get("ativo") === "on",
+      embarque: fd.get("embarque") === "on",
+      desembarque: fd.get("desembarque") === "on",
     };
+    if (!dados.embarque && !dados.desembarque) throw new ErroValidacao("Marque se o ponto serve para embarque, desembarque ou os dois.");
     const { error } = id
       ? await supabase.from("pontos").update(dados).eq("id", id)
       : await supabase.from("pontos").insert(dados);

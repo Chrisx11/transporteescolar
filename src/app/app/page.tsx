@@ -24,13 +24,17 @@ export default async function HojeAluno({ searchParams }: { searchParams: Promis
   const hoje = hojeSP();
   const amanha = somarDias(hoje, 1);
 
-  const [{ data: aluno }, { data: deHoje }, { data: deAmanha }, { data: pontos }, { data: volta2030 }] = await Promise.all([
+  const [{ data: aluno }, { data: deHoje }, { data: deAmanha }, pontosR, { data: volta2030 }] = await Promise.all([
     supabase.from("alunos").select("situacao, matricula_validade").eq("usuario_id", sessao.id).maybeSingle(),
     supabase.rpc("minhas_viagens", { p_data: hoje }),
     supabase.rpc("minhas_viagens", { p_data: amanha }),
-    supabase.from("pontos").select("id, nome, cidade, ordem, linha").eq("ativo", true).order("ordem").order("nome"),
+    supabase.from("pontos").select("id, nome, cidade, ordem, linha, embarque, desembarque").eq("ativo", true).order("ordem").order("nome"),
     supabase.rpc("minha_volta_2030"),
   ]);
+  // Banco ainda sem as colunas embarque/desembarque: busca sem elas (todos servem para os dois).
+  const pontos = pontosR.error
+    ? (await supabase.from("pontos").select("id, nome, cidade, ordem, linha").eq("ativo", true).order("ordem").order("nome")).data
+    : pontosR.data;
 
   const listaAmanha = (deAmanha ?? []) as MinhaViagem[];
   // A aba "Amanhã" aparece quando alguma viagem de amanhã já abriu (ou já tem reserva).

@@ -38,6 +38,9 @@ export type PontoOpcao = {
   ordem: number;
   /** Linha que o ponto atende (Campos ou Itaperuna); sem linha = serve às duas. */
   linha: "campos" | "itaperuna" | null;
+  /** Serve para embarque / desembarque (sem a informação = serve aos dois). */
+  embarque?: boolean;
+  desembarque?: boolean;
 };
 
 export type ResultadoFrequencia = "presente" | "falta" | "nao_retornou" | "anulada" | "justificada";
