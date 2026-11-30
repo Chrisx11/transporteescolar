@@ -148,7 +148,7 @@ function CartaoViagemDia({ v, onibus, motoristas }: { v: ViagemDoDia; onibus: Op
           )}
         </span>
         <span className="tabular-nums text-slate-700">
-          {reservavel && ["em_andamento", "encerrada", "com_ocorrencia"].includes(v.status) ? `${v.embarcados}/${v.reservas}` : "—"}
+          {reservavel && v.reservas > 0 && ["em_andamento", "encerrada", "com_ocorrencia"].includes(v.status) ? `${v.embarcados}/${v.reservas}` : "—"}
         </span>
         <span className="flex flex-wrap gap-1">
           {v.onibus.length === 0 ? (
