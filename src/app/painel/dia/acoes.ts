@@ -44,7 +44,8 @@ async function colocarOnibus(supabase: Cliente, viagem: string, onibus: string, 
   const { count } = await supabase.from("viagem_dia_onibus").select("id", { count: "exact", head: true }).eq("viagem_dia_id", viagem);
   const { error } = await supabase
     .from("viagem_dia_onibus")
-    .insert({ viagem_dia_id: viagem, onibus_id: onibus, motorista_id: motorista, extra: (count ?? 0) > 0, compartilhado });
+    // "compartilhado" só vai quando marcado (funciona também antes de o banco ter a coluna).
+    .insert({ viagem_dia_id: viagem, onibus_id: onibus, motorista_id: motorista, extra: (count ?? 0) > 0, ...(compartilhado ? { compartilhado: true } : {}) });
   if (error) {
     if (error.code === "23505") throw new ErroValidacao("Este ônibus já está nesta viagem.");
     throw error;
