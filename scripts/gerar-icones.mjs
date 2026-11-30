@@ -1,86 +1,78 @@
-// Gera os ícones PNG do PWA (sem dependências): fundo azul e um ônibus branco.
-// Uso: node scripts/gerar-icones.mjs
-import { deflateSync } from "node:zlib";
-import { mkdirSync, writeFileSync } from "node:fs";
+// Gera os ícones PNG dos dois apps (e do site) a partir de desenhos SVG.
+//  - Aluno: fundo azul, ônibus branco com chapéu de formatura amarelo.
+//  - Motorista: fundo laranja, volante branco.
+//  - Site (favicon e páginas gerais): fundo azul, ônibus branco.
+// Uso: node scripts/gerar-icones.mjs   (usa o sharp, que já vem com o Next)
+import { mkdirSync } from "node:fs";
+import sharp from "sharp";
 
-const AZUL = [0x17, 0x4f, 0xb0];
-const BRANCO = [255, 255, 255];
+const TEMAS = {
+  aluno: { de: "#3b6cf6", ate: "#1e2f8a", escuro: "#1e2f8a" },
+  site: { de: "#3b6cf6", ate: "#1e2f8a", escuro: "#1e2f8a" },
+  motorista: { de: "#fbbf24", ate: "#ea580c", escuro: "#9a3412" },
+};
 
-const tabelaCrc = Array.from({ length: 256 }, (_, n) => {
-  let c = n;
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-  return c >>> 0;
-});
-function crc32(buf) {
-  let c = 0xffffffff;
-  for (const b of buf) c = tabelaCrc[(c ^ b) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-function bloco(tipo, dados) {
-  const t = Buffer.from(tipo);
-  const tam = Buffer.alloc(4);
-  tam.writeUInt32BE(dados.length);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(Buffer.concat([t, dados])));
-  return Buffer.concat([tam, t, dados, crc]);
-}
+const onibus = (escuro) => `
+  <rect x="124" y="208" width="18" height="44" rx="9" fill="#fff"/>
+  <rect x="370" y="208" width="18" height="44" rx="9" fill="#fff"/>
+  <rect x="146" y="170" width="220" height="214" rx="42" fill="#fff"/>
+  <rect x="172" y="198" width="168" height="94" rx="18" fill="${escuro}"/>
+  <circle cx="192" cy="340" r="15" fill="${escuro}"/>
+  <circle cx="320" cy="340" r="15" fill="${escuro}"/>
+  <rect x="230" y="332" width="52" height="16" rx="8" fill="${escuro}"/>
+  <rect x="168" y="372" width="42" height="40" rx="12" fill="#fff"/>
+  <rect x="302" y="372" width="42" height="40" rx="12" fill="#fff"/>`;
 
-function dentroRet(x, y, x0, y0, x1, y1, r = 0) {
-  if (x < x0 || x > x1 || y < y0 || y > y1) return false;
-  const cx = x < x0 + r ? x0 + r : x > x1 - r ? x1 - r : x;
-  const cy = y < y0 + r ? y0 + r : y > y1 - r ? y1 - r : y;
-  return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
-}
+const chapeu = `
+  <g transform="rotate(-8 256 128)">
+    <polygon points="256,84 356,126 256,168 156,126" fill="#fbbf24" stroke="#141d54" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M206 146 v26 q50 26 100 0 v-26" fill="#f59e0b" stroke="#141d54" stroke-width="7" stroke-linejoin="round"/>
+    <path d="M338 133 v44" stroke="#141d54" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="338" cy="184" r="10" fill="#fbbf24" stroke="#141d54" stroke-width="6"/>
+  </g>`;
 
-/** Cor do pixel em coordenadas normalizadas (0..1). */
-function pixel(u, v, { margem, cantos }) {
-  if (cantos && !dentroRet(u, v, 0, 0, 1, 1, 0.18)) return null; // transparente
-  // Ônibus ocupa a área útil (menor no ícone "maskable").
+const volante = `
+  <circle cx="256" cy="256" r="140" fill="none" stroke="#fff" stroke-width="42"/>
+  <circle cx="256" cy="262" r="50" fill="#fff"/>
+  <path d="M132 272 L214 262 M380 272 L298 262 M256 310 L256 392" stroke="#fff" stroke-width="38" stroke-linecap="round"/>
+  <circle cx="256" cy="262" r="18" fill="#9a3412"/>`;
+
+function svg(qual, { margem, cantos }) {
+  const t = TEMAS[qual];
   const s = 1 - 2 * margem;
-  const x = (u - margem) / s;
-  const y = (v - margem) / s;
-  const corpo = dentroRet(x, y, 0.2, 0.18, 0.8, 0.78, 0.08);
-  const janela = dentroRet(x, y, 0.27, 0.27, 0.73, 0.5, 0.03);
-  const farolE = dentroRet(x, y, 0.28, 0.62, 0.36, 0.69, 0.03);
-  const farolD = dentroRet(x, y, 0.64, 0.62, 0.72, 0.69, 0.03);
-  const rodaE = dentroRet(x, y, 0.26, 0.76, 0.38, 0.86, 0.03);
-  const rodaD = dentroRet(x, y, 0.62, 0.76, 0.74, 0.86, 0.03);
-  if ((corpo && !janela && !farolE && !farolD) || rodaE || rodaD) return BRANCO;
-  return AZUL;
+  const desenho = qual === "motorista" ? volante : qual === "aluno" ? onibus(t.escuro) + chapeu : onibus(t.escuro);
+  // O desenho ocupa ~ y 84..412; recentraliza verticalmente.
+  const ajusteY = qual === "motorista" ? 0 : -6;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="${t.de}"/><stop offset="1" stop-color="${t.ate}"/>
+    </linearGradient>
+    <radialGradient id="brilho" cx="0.25" cy="0.15" r="0.8">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.22"/><stop offset="0.6" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="${cantos ? 112 : 0}" fill="url(#g)"/>
+  <rect width="512" height="512" rx="${cantos ? 112 : 0}" fill="url(#brilho)"/>
+  <g transform="translate(${256 - 256 * s} ${256 - 256 * s + ajusteY * s}) scale(${s})">${desenho}</g>
+</svg>`;
 }
 
-function png(tamanho, opcoes) {
-  const linhas = [];
-  for (let y = 0; y < tamanho; y++) {
-    const linha = Buffer.alloc(1 + tamanho * 4);
-    for (let x = 0; x < tamanho; x++) {
-      const cor = pixel((x + 0.5) / tamanho, (y + 0.5) / tamanho, opcoes);
-      const i = 1 + x * 4;
-      if (cor) {
-        linha[i] = cor[0];
-        linha[i + 1] = cor[1];
-        linha[i + 2] = cor[2];
-        linha[i + 3] = 255;
-      }
-    }
-    linhas.push(linha);
-  }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(tamanho, 0);
-  ihdr.writeUInt32BE(tamanho, 4);
-  ihdr[8] = 8; // profundidade
-  ihdr[9] = 6; // RGBA
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    bloco("IHDR", ihdr),
-    bloco("IDAT", deflateSync(Buffer.concat(linhas))),
-    bloco("IEND", Buffer.alloc(0)),
-  ]);
+async function gravar(qual, nome, tamanho, opcoes) {
+  await sharp(Buffer.from(svg(qual, opcoes))).resize(tamanho, tamanho).png().toFile(`public/icones/${nome}`);
 }
 
 mkdirSync("public/icones", { recursive: true });
-writeFileSync("public/icones/icone-192.png", png(192, { margem: 0.05, cantos: true }));
-writeFileSync("public/icones/icone-512.png", png(512, { margem: 0.05, cantos: true }));
-writeFileSync("public/icones/icone-180.png", png(180, { margem: 0.08, cantos: false }));
-writeFileSync("public/icones/icone-maskable-512.png", png(512, { margem: 0.15, cantos: false }));
+for (const qual of ["aluno", "motorista"]) {
+  await gravar(qual, `${qual}-192.png`, 192, { margem: 0.0, cantos: true });
+  await gravar(qual, `${qual}-512.png`, 512, { margem: 0.0, cantos: true });
+  // iPhone arredonda sozinho: fundo cheio, sem cantos.
+  await gravar(qual, `${qual}-180.png`, 180, { margem: 0.04, cantos: false });
+  // Android recorta o ícone "maskable" em círculo/gota: desenho menor, fundo cheio.
+  await gravar(qual, `${qual}-maskable-512.png`, 512, { margem: 0.14, cantos: false });
+}
+await gravar("site", "icone-192.png", 192, { margem: 0.0, cantos: true });
+await gravar("site", "icone-512.png", 512, { margem: 0.0, cantos: true });
+await gravar("site", "icone-180.png", 180, { margem: 0.04, cantos: false });
+await gravar("site", "icone-maskable-512.png", 512, { margem: 0.14, cantos: false });
 console.log("Ícones gerados em public/icones/");

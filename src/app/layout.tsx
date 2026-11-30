@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   description: "Reservas e embarque do transporte universitário da Prefeitura de Italva/RJ.",
   applicationName: "Transporte Italva",
   appleWebApp: { capable: true, title: "Transporte Italva", statusBarStyle: "default" },
-  icons: { icon: "/icones/icone-192.png", apple: "/icones/icone-180.png" },
+  icons: { icon: "/icones/icone-192.png?v=2", apple: "/icones/icone-180.png?v=2" },
 };
 
 export const viewport: Viewport = {

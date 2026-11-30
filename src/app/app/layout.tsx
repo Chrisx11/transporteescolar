@@ -7,12 +7,10 @@ import { criarClienteServidor } from "@/lib/supabase/server";
 import { Avatar, Marca } from "@/components/ui";
 import { PERFIS } from "@/lib/rotulos";
 import { MenuApp } from "@/components/menu-app";
+import { metadadosApp } from "@/lib/manifestos";
 
 /** App do aluno (o do motorista troca o manifesto em app/motorista/layout.tsx). */
-export const metadata: Metadata = {
-  manifest: "/manifest-aluno.webmanifest",
-  appleWebApp: { capable: true, title: "Transporte Italva", statusBarStyle: "black-translucent" },
-};
+export const metadata: Metadata = metadadosApp("aluno");
 
 /** Layout de celular (aluno e motorista). */
 export default async function LayoutApp({ children }: { children: React.ReactNode }) {

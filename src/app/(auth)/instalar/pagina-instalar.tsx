@@ -1,13 +1,13 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { PainelInstalar, type QualApp } from "@/components/instalar-app";
+import { metadadosApp } from "@/lib/manifestos";
 
 export function metadadosInstalar(app: QualApp): Metadata {
   return {
     title: app === "motorista" ? "Baixar o app do motorista" : "Baixar o app",
     description: "Instale o app do transporte universitário de Italva no seu celular.",
-    manifest: `/manifest-${app}.webmanifest`,
-    appleWebApp: { capable: true, title: app === "motorista" ? "Motorista Italva" : "Transporte Italva", statusBarStyle: "black-translucent" },
+    ...metadadosApp(app),
   };
 }
 

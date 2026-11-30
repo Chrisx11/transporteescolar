@@ -48,7 +48,7 @@ export const AREAS_LOGIN: Record<Perfil, { titulo: string; descricao: string; ic
   motorista: { titulo: "Motorista", descricao: "Listas de embarque das viagens", icone: "🚌" },
   semeduc: { titulo: "SEMEDUC", descricao: "Secretaria de Educação", icone: "📚" },
   semtransp: { titulo: "SEMTRANSP", descricao: "Secretaria de Transportes", icone: "🛣️" },
-  admin: { titulo: "Administração", descricao: "Usuários e parâmetros do sistema", icone: "⚙️" },
+  admin: { titulo: "Administração", descricao: "Usuários, senhas e auditoria", icone: "⚙️" },
 };
 
 export function ehPerfil(v: string): v is Perfil {

@@ -37,10 +37,10 @@ const VANTAGENS: Record<QualApp, { icone: typeof Zap; texto: string }[]> = {
 };
 
 /** Ícone do app como aparece na tela do celular. */
-export function IconeApp({ className }: { className?: string }) {
+export function IconeApp({ className, app = "aluno" }: { className?: string; app?: QualApp }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src="/icones/icone-192.png" alt="" className={cx("rounded-[22%] shadow-lg ring-1 ring-black/5", className)} />
+    <img src={`/icones/${app}-192.png?v=2`} alt="" className={cx("rounded-[22%] shadow-lg ring-1 ring-black/5", className)} />
   );
 }
 
@@ -135,7 +135,7 @@ export function PainelInstalar({ app }: { app: QualApp }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-4">
-        <IconeApp className="size-16" />
+        <IconeApp className="size-16" app={app} />
         <div className="min-w-0">
           <p className="text-lg font-bold leading-tight text-slate-900">{NOME[app]}</p>
           <p className="text-sm text-slate-500">Prefeitura de Italva · gratuito</p>

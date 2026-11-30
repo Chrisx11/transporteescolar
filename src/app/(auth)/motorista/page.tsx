@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { AREAS_LOGIN } from "@/lib/rotulos";
 import { PaginaLogin } from "../pagina-login";
+import { metadadosApp } from "@/lib/manifestos";
 
 export const metadata: Metadata = {
   title: `Entrar · ${AREAS_LOGIN.motorista.titulo}`,
-  manifest: "/manifest-motorista.webmanifest",
-  appleWebApp: { capable: true, title: "Motorista Italva", statusBarStyle: "black-translucent" },
+  ...metadadosApp("motorista"),
 };
 
 export default function Pagina() {

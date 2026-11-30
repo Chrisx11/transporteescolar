@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Download, Eye, EyeOff, IdCard, Loader2, LockKeyhole, LogIn, Mail } from "lucide-react";
-import { Aviso, Botao, Campo, Entrada, cx } from "@/components/ui";
+import { ArrowRight, ChevronRight, Download, Eye, EyeOff, FilePlus2, IdCard, KeyRound, Loader2, LockKeyhole, Mail, RefreshCcw } from "lucide-react";
+import { Aviso, Entrada, cx } from "@/components/ui";
 import { VISUAL_PERFIL } from "@/components/perfis-visual";
 import { mascaraCpf } from "@/lib/mascaras";
 import { AREAS_LOGIN, type Perfil } from "@/lib/rotulos";
@@ -62,21 +62,26 @@ export function FormLogin({ area }: { area: Perfil }) {
       )}
       {busca.get("erro") === "link" && <Aviso>O link expirou ou já foi usado. Peça um novo.</Aviso>}
       {busca.get("senha") === "redefinida" && <Aviso tipo="ok">Senha alterada. Entre com a nova senha.</Aviso>}
-      <div className="flex items-center gap-4">
-        <span className={cx("flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-lg", gradiente)}>
-          <Icone className="size-7" />
+      <div>
+        <span className={cx("inline-flex items-center gap-2 rounded-full bg-gradient-to-r py-1 pl-1 pr-3 text-xs font-semibold text-white shadow-sm", gradiente)}>
+          <span className="flex size-6 items-center justify-center rounded-full bg-white/20">
+            <Icone className="size-3.5" />
+          </span>
+          {info.titulo}
         </span>
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Entrar como</p>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{info.titulo}</h1>
-          <p className="text-xs text-slate-500">{info.descricao}</p>
-        </div>
+        <h1 className="mt-4 text-[1.75rem] font-extrabold leading-tight tracking-tight text-slate-900">Acesse sua conta</h1>
+        <p className="mt-1 text-sm text-slate-500">{info.descricao}.</p>
       </div>
 
-      {porEmail ? (
-        <Campo rotulo="E-mail">
-          <div className="relative">
-            <Mail className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+      <label className="flex flex-col gap-1.5 text-sm">
+        <span className="font-medium text-slate-700">{porEmail ? "E-mail" : "CPF"}</span>
+        <div className="group relative">
+          {porEmail ? (
+            <Mail className="pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-slate-400 group-focus-within:text-azul-600" />
+          ) : (
+            <IdCard className="pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-slate-400 group-focus-within:text-azul-600" />
+          )}
+          {porEmail ? (
             <Entrada
               type="email"
               inputMode="email"
@@ -84,48 +89,51 @@ export function FormLogin({ area }: { area: Perfil }) {
               placeholder="seu@email.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="h-12 pl-10 text-base"
+              className="h-[3.25rem] rounded-2xl bg-slate-50/80 pl-11 text-base focus:bg-white"
               required
             />
-          </div>
-        </Campo>
-      ) : (
-        <Campo rotulo="CPF">
-          <div className="relative">
-            <IdCard className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          ) : (
             <Entrada
               inputMode="numeric"
               autoComplete="username"
               placeholder="000.000.000-00"
               value={cpf}
               onChange={(e) => setCpf(mascaraCpf(e.target.value))}
-              className="h-12 pl-10 text-base"
+              className="h-[3.25rem] rounded-2xl bg-slate-50/80 pl-11 text-base tracking-wide focus:bg-white"
               required
             />
-          </div>
-        </Campo>
-      )}
-      <Campo rotulo="Senha">
-        <div className="relative">
-          <LockKeyhole className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+          )}
+        </div>
+      </label>
+
+      <label className="flex flex-col gap-1.5 text-sm">
+        <span className="flex items-center justify-between">
+          <span className="font-medium text-slate-700">Senha</span>
+          <Link href="/esqueci-senha" className="text-xs font-semibold text-azul-700 hover:underline">
+            Esqueci a senha
+          </Link>
+        </span>
+        <div className="group relative">
+          <LockKeyhole className="pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-slate-400 group-focus-within:text-azul-600" />
           <Entrada
             type={verSenha ? "text" : "password"}
             autoComplete="current-password"
+            placeholder="Sua senha"
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
-            className="h-12 px-10 text-base"
+            className="h-[3.25rem] rounded-2xl bg-slate-50/80 px-11 text-base focus:bg-white"
             required
           />
           <button
             type="button"
             onClick={() => setVerSenha((v) => !v)}
-            className="absolute right-2 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="absolute right-2.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700"
             aria-label={verSenha ? "Esconder senha" : "Mostrar senha"}
           >
-            {verSenha ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+            {verSenha ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}
           </button>
         </div>
-      </Campo>
+      </label>
 
       {erro && (
         <Aviso tipo="erro">
@@ -138,41 +146,59 @@ export function FormLogin({ area }: { area: Perfil }) {
         </Aviso>
       )}
 
-      <Botao type="submit" disabled={enviando} className="h-12 text-base">
-        {enviando ? <Loader2 className="animate-spin" /> : <LogIn />}
-        {enviando ? "Entrando…" : "Entrar"}
-      </Botao>
-      <Link href="/esqueci-senha" className="text-center text-sm font-medium text-azul-700 hover:underline">
-        Esqueci minha senha
-      </Link>
+      <button
+        type="submit"
+        disabled={enviando}
+        className={cx(
+          "group flex h-[3.25rem] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r text-base font-semibold text-white shadow-lg shadow-slate-900/15 transition hover:brightness-110 active:scale-[0.99] disabled:opacity-70",
+          gradiente,
+        )}
+      >
+        {enviando ? (
+          <>
+            <Loader2 className="size-5 animate-spin" /> Entrando…
+          </>
+        ) : (
+          <>
+            Entrar <ArrowRight className="size-5 transition-transform group-hover:translate-x-0.5" />
+          </>
+        )}
+      </button>
+
       {(area === "aluno" || area === "motorista") && (
         <Link
           href={area === "motorista" ? "/instalar/motorista" : "/instalar"}
-          className="flex items-center justify-center gap-2 rounded-xl bg-azul-50 py-2.5 text-sm font-semibold text-azul-800 ring-1 ring-azul-100 hover:bg-azul-100"
+          className="flex items-center gap-3 rounded-2xl border border-slate-200 p-2.5 pr-3 transition hover:border-slate-300 hover:bg-slate-50"
         >
-          <Download className="size-4" /> Baixar o app no celular
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={`/icones/${area}-192.png?v=2`} alt="" className="size-10 rounded-[22%]" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-slate-900">Baixar o app no celular</span>
+            <span className="block text-xs text-slate-500">Abre direto da tela inicial, com avisos.</span>
+          </span>
+          <Download className="size-4 text-slate-400" />
         </Link>
       )}
+
       {area === "aluno" && (
-        <div className="flex flex-col gap-1.5 border-t border-slate-100 pt-4 text-center text-sm text-slate-600">
-          <span>
-            Pedido aprovado e ainda não entrou?{" "}
-            <Link href="/primeiro-acesso" className="font-semibold text-azul-700 hover:underline">
-              Primeiro acesso
+        <div className="flex flex-col gap-2 border-t border-slate-100 pt-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Ainda não entrou no sistema?</p>
+          {[
+            { href: "/primeiro-acesso", icone: KeyRound, titulo: "Primeiro acesso", texto: "Pedido aprovado e ainda não entrou" },
+            { href: "/continuar", icone: RefreshCcw, titulo: "Continuar cadastro", texto: "Fez a inscrição no formulário antigo" },
+            { href: "/cadastro", icone: FilePlus2, titulo: "Faça seu cadastro", texto: "Nunca se inscreveu no transporte" },
+          ].map(({ href, icone: I, titulo, texto }) => (
+            <Link key={href} href={href} className="group flex items-center gap-3 rounded-2xl px-2 py-2 transition hover:bg-slate-50">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-azul-50 text-azul-600 group-hover:bg-azul-100">
+                <I className="size-[18px]" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-slate-900">{titulo}</span>
+                <span className="block text-xs text-slate-500">{texto}</span>
+              </span>
+              <ChevronRight className="size-4 text-slate-300 transition-transform group-hover:translate-x-0.5" />
             </Link>
-          </span>
-          <span>
-            Fez a inscrição no formulário antigo?{" "}
-            <Link href="/continuar" className="font-semibold text-azul-700 hover:underline">
-              Continuar cadastro
-            </Link>
-          </span>
-          <span>
-            Nunca se inscreveu?{" "}
-            <Link href="/cadastro" className="font-semibold text-azul-700 hover:underline">
-              Faça seu cadastro
-            </Link>
-          </span>
+          ))}
         </div>
       )}
     </form>

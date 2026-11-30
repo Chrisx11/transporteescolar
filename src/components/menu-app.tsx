@@ -276,7 +276,7 @@ export function ConviteInstalar({ app }: { app: QualApp }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-white p-3 pr-2 shadow-suave ring-1 ring-azul-100">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/icones/icone-192.png" alt="" className="size-11 shrink-0 rounded-[22%]" />
+      <img src={`/icones/${app}-192.png?v=2`} alt="" className="size-11 shrink-0 rounded-[22%]" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-slate-900">Instale o app no celular</p>
         <p className="text-xs text-slate-500">Abre mais rápido, direto na sua tela.</p>
