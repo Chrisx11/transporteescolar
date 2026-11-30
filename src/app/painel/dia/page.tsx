@@ -449,7 +449,13 @@ export default async function PainelDoDia({ searchParams }: { searchParams: Prom
         acoes={
           <>
             <TempoReal />
-            <AcaoRapida acao={gerarViagens} campos={{}} rotulo="Gerar viagens" variante="secundario" icone={<CalendarPlus />} />
+            <AcaoRapida
+              acao={gerarViagens}
+              campos={{ ate: data }}
+              rotulo={data > hoje ? `Gerar viagens até ${dataBR(data).slice(0, 5)}` : "Gerar viagens"}
+              variante="secundario"
+              icone={<CalendarPlus />}
+            />
           </>
         }
       >
@@ -483,10 +489,19 @@ export default async function PainelDoDia({ searchParams }: { searchParams: Prom
       </div>
 
       {viagens.length === 0 ? (
-        <Vazio icone={Bus}>
-          Nenhuma viagem gerada para {dataBR(data)}. Pode ser feriado, ou as viagens ainda não foram criadas — use “Gerar
-          viagens” (cria hoje e os próximos 2 dias).
-        </Vazio>
+        <div className="flex flex-col gap-3">
+          <Vazio icone={Bus}>
+            Nenhuma viagem para {dataBR(data)}.{" "}
+            {data < hoje
+              ? "Nesse dia não houve viagens criadas (feriado ou antes do sistema)."
+              : "Pode ser feriado ou dia sem viagens na grade, ou as viagens desse dia ainda não foram criadas (o sistema cria sozinho 7 dias à frente)."}
+          </Vazio>
+          {data >= hoje && (
+            <div className="flex justify-center">
+              <AcaoRapida acao={gerarViagens} campos={{ ate: data }} rotulo={`Criar as viagens até ${dataBR(data)}`} variante="primario" icone={<CalendarPlus />} />
+            </div>
+          )}
+        </div>
       ) : (
         <>
           <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

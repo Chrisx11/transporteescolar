@@ -4,17 +4,23 @@ import { revalidatePath } from "next/cache";
 import { sessaoComPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { campo, campoObrigatorio, ErroValidacao, executar, type Estado } from "@/lib/acoes";
+import { hojeSP } from "@/lib/tempo";
 
 const atualizar = () => revalidatePath("/painel/dia", "layout");
 
-export async function gerarViagens(): Promise<Estado> {
+/** Cria as viagens de hoje até a data escolhida no painel (no mínimo 7 dias, no máximo 60). */
+export async function gerarViagens(_: Estado, fd: FormData): Promise<Estado> {
   return executar(async () => {
     await sessaoComPerfil("semtransp");
+    const ate = campo(fd, "ate");
+    const hoje = hojeSP();
+    const dias = ate && /^\d{4}-\d{2}-\d{2}$/.test(ate) ? Math.round((Date.parse(ate) - Date.parse(hoje)) / 86_400_000) : 0;
+    if (dias > 60) throw new ErroValidacao("Dá para criar viagens com até 60 dias de antecedência.");
     const supabase = await criarClienteServidor();
-    const { data, error } = await supabase.rpc("gerar_viagens_dia", { p_dias: 2 });
+    const { data, error } = await supabase.rpc("gerar_viagens_dia", { p_dias: Math.max(7, dias) });
     if (error) throw error;
     atualizar();
-    return { ok: data ? `${data} viagem(ns) criada(s).` : "As viagens dos próximos dias já estavam criadas." };
+    return { ok: data ? `${data} viagem(ns) criada(s).` : "As viagens até esta data já estavam criadas." };
   });
 }
 
