@@ -25,9 +25,9 @@ export default async function LayoutPainel({ children }: { children: React.React
           }}
         />
         <main className="flex-1">
-          <div className="mx-auto w-full max-w-7xl animate-surgir px-4 py-6 sm:px-6 md:py-8 lg:px-10">{children}</div>
+          <div className="mx-auto w-full max-w-[1920px] animate-surgir px-4 py-6 sm:px-6 md:py-8 lg:px-8">{children}</div>
         </main>
-        <footer className="nao-imprimir border-t border-slate-200/70 px-4 py-4 text-xs text-slate-400 sm:px-6 lg:px-10">
+        <footer className="nao-imprimir border-t border-slate-200/70 px-4 py-4 text-xs text-slate-400 sm:px-6 lg:px-8">
           Prefeitura Municipal de Italva · Transporte Universitário
         </footer>
       </div>

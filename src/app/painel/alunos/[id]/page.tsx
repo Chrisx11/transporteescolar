@@ -95,7 +95,7 @@ export default async function PaginaAluno({ params }: { params: Promise<{ id: st
         </span>
       </Titulo>
 
-      <div className="mx-auto flex max-w-4xl flex-col gap-6">
+      <div className="mx-auto flex max-w-7xl flex-col gap-6">
         <Formulario acao={salvarAluno} className="gap-0 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-suave">
           <input type="hidden" name="id" value={id} />
 

@@ -92,7 +92,7 @@ export function BarraSuperior({ usuario }: { usuario: Usuario }) {
   const partes = trilha(caminho);
 
   return (
-    <header className="nao-imprimir sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200/70 bg-white/75 px-4 backdrop-blur-xl sm:px-6 lg:px-10">
+    <header className="nao-imprimir sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200/70 bg-white/75 px-4 backdrop-blur-xl sm:px-6 lg:px-8">
       <button
         onClick={() => window.dispatchEvent(new Event(EVENTO_ABRIR_MENU))}
         className="-ml-1 flex size-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 md:hidden"
