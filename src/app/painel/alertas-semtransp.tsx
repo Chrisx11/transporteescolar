@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, BadgeAlert, Users } from "lucide-react";
+import { AlertTriangle, ArrowRight, BadgeAlert, MapPin, Users } from "lucide-react";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { hojeSP, somarDias } from "@/lib/tempo";
 import { CIDADES_CURTO } from "@/lib/rotulos";
@@ -16,21 +16,45 @@ const HORA = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", h
 export async function AlertasSemtransp({ excesso = false }: { excesso?: boolean }) {
   const supabase = await criarClienteServidor();
   const hoje = hojeSP();
-  const [{ data }, dias] = await Promise.all([
+  const [{ data }, dias, { data: modelos }, { data: pontos }] = await Promise.all([
     supabase.rpc("vencimentos_frota"),
     excesso ? Promise.all([carregarDia(hoje), carregarDia(somarDias(hoje, 1))]) : Promise.resolve([[], []]),
+    supabase.from("viagens_modelo").select("cidade").eq("ativa", true),
+    supabase.from("pontos").select("cidade, linha").eq("ativo", true),
   ]);
+  // Linhas com viagens ativas que não têm ponto em Italva (embarque da ida) ou na cidade (desembarque da ida/embarque da volta).
+  const linhas = [...new Set((modelos ?? []).map((m) => m.cidade as "campos" | "itaperuna"))];
+  const faltaPonto = linhas.flatMap((c) => {
+    const lista = pontos ?? [];
+    const faltas: string[] = [];
+    if (!lista.some((p) => p.cidade === "italva" && (!p.linha || p.linha === c))) faltas.push(`Italva (linha de ${CIDADES_CURTO[c]})`);
+    if (!lista.some((p) => p.cidade === c)) faltas.push(CIDADES_CURTO[c]);
+    return faltas;
+  });
   const vencimentos = (data ?? []) as Vencimento[];
   const lotadas = dias
     .flat()
     .filter((v) => v.status !== "cancelada" && v.reservas > v.capacidade && new Date(v.saida_em) > new Date())
     .slice(0, 6);
-  if (vencimentos.length === 0 && lotadas.length === 0) return null;
+  if (vencimentos.length === 0 && lotadas.length === 0 && faltaPonto.length === 0) return null;
 
   const situacao = (d: number | null) => (d === null ? "sem validade" : d < 0 ? `vencido há ${-d} dia(s)` : d === 0 ? "vence hoje" : `vence em ${d} dia(s)`);
 
   return (
     <div className="mb-6 grid gap-4 lg:grid-cols-2">
+      {faltaPonto.length > 0 && (
+        <section className="rounded-2xl border border-red-200 bg-red-50/60 p-4 lg:col-span-2">
+          <p className="mb-1 flex items-center gap-2 font-semibold text-red-800">
+            <MapPin className="size-5" /> Faltam pontos de embarque e desembarque
+          </p>
+          <p className="text-sm text-red-900">
+            Sem pontos cadastrados em <strong>{faltaPonto.join(", ")}</strong>, os alunos não conseguem escolher onde embarcam ou descem ao reservar.
+          </p>
+          <Link href="/painel/pontos" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-red-800 hover:underline">
+            Cadastrar pontos <ArrowRight className="size-3.5" />
+          </Link>
+        </section>
+      )}
       {lotadas.length > 0 && (
         <section className="rounded-2xl border border-red-200 bg-red-50/60 p-4">
           <p className="mb-2 flex items-center gap-2 font-semibold text-red-800">

@@ -340,7 +340,10 @@ function EscolherPontos({
     <label className="flex flex-col gap-1 text-sm font-medium text-slate-700">
       {rotuloCampo} ({NOME_CIDADE[cidade]})
       {lista.length === 0 ? (
-        <span className="text-xs font-normal text-slate-400">Nenhum ponto cadastrado nesta cidade.</span>
+        <span className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-normal leading-snug text-amber-800 ring-1 ring-amber-200">
+          Os pontos de {NOME_CIDADE[cidade]} ainda não foram cadastrados pela Secretaria de Transportes. Você pode reservar assim mesmo e
+          escolher o ponto depois, enquanto o prazo estiver aberto.
+        </span>
       ) : (
         <Selecao value={valor} onChange={(e) => mudar(e.target.value)}>
           <option value="">— escolha —</option>
