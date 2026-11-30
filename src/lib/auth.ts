@@ -1,5 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { cache } from "react";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { inicioDoPerfil, type Perfil } from "@/lib/rotulos";
@@ -13,9 +14,19 @@ export type UsuarioSessao = {
   perfil: Perfil;
   ativo: boolean;
   troca_senha_obrigatoria: boolean;
-  /** Login de Admin. */
+  /** Login de Admin (mesmo quando entrou pela página de outra área). */
   admin: boolean;
 };
+
+/**
+ * O Admin pode entrar por qualquer página de login (aluno, motorista, SEMEDUC,
+ * SEMTRANSP) com o CPF dele; a área escolhida fica neste cookie e ele usa o
+ * sistema como aquele perfil. Pela /admin, o cookie é apagado.
+ */
+export const COOKIE_MODO_ADMIN = "modo_admin";
+export const MODOS_ADMIN = ["aluno", "motorista", "semeduc", "semtransp"] as const;
+export type ModoAdmin = (typeof MODOS_ADMIN)[number];
+export const ehModoAdmin = (v: unknown): v is ModoAdmin => (MODOS_ADMIN as readonly unknown[]).includes(v);
 
 /** Usuário logado + registro em `usuarios`. Nulo se não houver sessão válida. */
 export const obterSessao = cache(async (): Promise<UsuarioSessao | null> => {
@@ -30,12 +41,17 @@ export const obterSessao = cache(async (): Promise<UsuarioSessao | null> => {
     .eq("id", id)
     .maybeSingle();
   if (!data || !data.ativo) return null;
-  return { ...(data as Omit<UsuarioSessao, "admin">), admin: data.perfil === "admin" };
+  const sessao: UsuarioSessao = { ...(data as Omit<UsuarioSessao, "admin">), admin: data.perfil === "admin" };
+  if (sessao.admin) {
+    const modo = (await cookies()).get(COOKIE_MODO_ADMIN)?.value;
+    if (ehModoAdmin(modo)) sessao.perfil = modo;
+  }
+  return sessao;
 });
 
 /**
  * Exige login com um dos perfis. Também força a troca da senha provisória.
- * Cada perfil só entra na própria área (o Admin só cria usuários).
+ * Cada perfil só entra na própria área (o Admin, na área por onde entrou).
  */
 export async function exigirPerfil(...perfis: Perfil[]): Promise<UsuarioSessao> {
   const sessao = await obterSessao();

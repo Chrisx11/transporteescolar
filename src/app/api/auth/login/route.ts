@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { criarClienteServidor } from "@/lib/supabase/server";
+import { cookies } from "next/headers";
+import { COOKIE_MODO_ADMIN, ehModoAdmin } from "@/lib/auth";
 import { cpfAceito, limparCpf } from "@/lib/cpf";
 import { AREAS_LOGIN, ehPerfil, emailInterno, inicioDoPerfil, type Perfil } from "@/lib/rotulos";
 
@@ -103,7 +105,17 @@ export async function POST(req: NextRequest) {
   }
   await registrar(true);
 
-  // Cada página de login aceita só o próprio perfil (o Admin só pela /admin).
+  // O Admin entra por qualquer página de login e usa aquela área (cookie modo_admin).
+  const jar = await cookies();
+  if (usuario.perfil === "admin") {
+    if (ehModoAdmin(area)) {
+      jar.set(COOKIE_MODO_ADMIN, area, { path: "/", httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" });
+      return NextResponse.json({ destino: usuario.troca_senha_obrigatoria ? "/trocar-senha" : inicioDoPerfil(area) });
+    }
+    jar.delete(COOKIE_MODO_ADMIN);
+  }
+
+  // Cada página de login aceita só o próprio perfil.
   // Esta checagem vem depois da senha conferida, para não revelar a quem pertence um CPF.
   if (usuario.perfil !== area) {
     await supabase.auth.signOut();
