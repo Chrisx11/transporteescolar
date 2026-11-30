@@ -70,11 +70,9 @@ export async function carregarDia(data: string): Promise<ViagemDoDia[]> {
   const ids = (viagens ?? []).map((v) => v.id);
   if (ids.length === 0) return [];
 
-  const [{ data: escala }, { data: reservas }, { data: freq }] = await Promise.all([
-    supabase
-      .from("viagem_dia_onibus")
-      .select("id, viagem_dia_id, onibus_id, motorista_id, extra, compartilhado, iniciada_em, encerrada_em, onibus(prefixo, placa, capacidade, situacao), motorista:motoristas(usuario:usuarios(nome))")
-      .in("viagem_dia_id", ids),
+  const COLUNAS_ONIBUS = "id, viagem_dia_id, onibus_id, motorista_id, extra, iniciada_em, encerrada_em, onibus(prefixo, placa, capacidade, situacao), motorista:motoristas(usuario:usuarios(nome))";
+  const [escalaR, { data: reservas }, { data: freq }] = await Promise.all([
+    supabase.from("viagem_dia_onibus").select(`${COLUNAS_ONIBUS}, compartilhado`).in("viagem_dia_id", ids),
     supabase
       .from("reservas")
       .select("viagem_dia_id, viagem_dia_onibus_id, ponto_id, embarque:embarques(id)")
@@ -85,6 +83,10 @@ export async function carregarDia(data: string): Promise<ViagemDoDia[]> {
   const embarcou = (r: { embarque: unknown }) => (Array.isArray(r.embarque) ? r.embarque.length > 0 : !!r.embarque);
   const frequencia = freq ?? [];
 
+  // Banco ainda sem a coluna "compartilhado": busca sem ela (nenhum ônibus compartilhado).
+  const escala = escalaR.error
+    ? (await supabase.from("viagem_dia_onibus").select(COLUNAS_ONIBUS).in("viagem_dia_id", ids)).data?.map((l) => ({ ...l, compartilhado: false }))
+    : escalaR.data;
   const linhas = (escala ?? []) as unknown as LinhaOnibus[];
   const res = reservas ?? [];
   const viagemPorId = new Map((viagens ?? []).map((v) => [v.id, v]));
