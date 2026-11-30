@@ -14,6 +14,10 @@ export type OnibusDoDia = {
   motorista_id: string | null;
   motorista_nome: string | null;
   extra: boolean;
+  /** Ônibus compartilhado com outras linhas do mesmo horário. */
+  compartilhado: boolean;
+  /** Alunos das outras linhas que dividem este ônibus compartilhado. */
+  outrasLinhas: number;
   alocados: number;
   embarcados: number;
   iniciada_em: string | null;
@@ -48,6 +52,7 @@ type LinhaOnibus = {
   onibus_id: string;
   motorista_id: string | null;
   extra: boolean;
+  compartilhado: boolean;
   iniciada_em: string | null;
   encerrada_em: string | null;
   onibus: { prefixo: string; placa: string; capacidade: number; situacao: string } | null;
@@ -68,7 +73,7 @@ export async function carregarDia(data: string): Promise<ViagemDoDia[]> {
   const [{ data: escala }, { data: reservas }, { data: freq }] = await Promise.all([
     supabase
       .from("viagem_dia_onibus")
-      .select("id, viagem_dia_id, onibus_id, motorista_id, extra, iniciada_em, encerrada_em, onibus(prefixo, placa, capacidade, situacao), motorista:motoristas(usuario:usuarios(nome))")
+      .select("id, viagem_dia_id, onibus_id, motorista_id, extra, compartilhado, iniciada_em, encerrada_em, onibus(prefixo, placa, capacidade, situacao), motorista:motoristas(usuario:usuarios(nome))")
       .in("viagem_dia_id", ids),
     supabase
       .from("reservas")
@@ -82,6 +87,20 @@ export async function carregarDia(data: string): Promise<ViagemDoDia[]> {
 
   const linhas = (escala ?? []) as unknown as LinhaOnibus[];
   const res = reservas ?? [];
+  const viagemPorId = new Map((viagens ?? []).map((v) => [v.id, v]));
+  // Trechos de outras linhas que dividem o mesmo ônibus compartilhado (mesma cidade e sentido, até 30 min).
+  const companheiros = (l: LinhaOnibus) => {
+    const a = viagemPorId.get(l.viagem_dia_id);
+    if (!l.compartilhado || !a) return [];
+    return linhas.filter((m) => {
+      const b = viagemPorId.get(m.viagem_dia_id);
+      return (
+        m.id !== l.id && m.compartilhado && m.onibus_id === l.onibus_id && !!b && b.id !== a.id && b.status !== "cancelada" &&
+        b.cidade === a.cidade && b.sentido === a.sentido &&
+        Math.abs(new Date(b.saida_em).getTime() - new Date(a.saida_em).getTime()) <= 30 * 60_000
+      );
+    });
+  };
 
   return (viagens ?? []).map((v) => {
     const daViagem = res.filter((r) => r.viagem_dia_id === v.id);
@@ -97,6 +116,8 @@ export async function carregarDia(data: string): Promise<ViagemDoDia[]> {
         motorista_id: l.motorista_id,
         motorista_nome: l.motorista?.usuario?.nome ?? null,
         extra: l.extra,
+        compartilhado: l.compartilhado,
+        outrasLinhas: companheiros(l).reduce((n, m) => n + res.filter((x) => x.viagem_dia_onibus_id === m.id).length, 0),
         alocados: daViagem.filter((r) => r.viagem_dia_onibus_id === l.id).length,
         embarcados: daViagem.filter((r) => r.viagem_dia_onibus_id === l.id && embarcou(r)).length,
         iniciada_em: l.iniciada_em,
@@ -104,7 +125,8 @@ export async function carregarDia(data: string): Promise<ViagemDoDia[]> {
       }))
       .sort((a, b) => a.prefixo.localeCompare(b.prefixo, "pt-BR", { numeric: true }));
 
-    const capacidade = onibus.reduce((s, o) => s + o.capacidade, 0);
+    // No ônibus compartilhado, os lugares desta linha descontam os alunos das outras linhas.
+    const capacidade = onibus.reduce((s, o) => s + Math.max(0, o.capacidade - o.outrasLinhas), 0);
     const semPonto = daViagem.filter((r) => !r.ponto_id).length;
     const semOnibus = daViagem.filter((r) => !r.viagem_dia_onibus_id).length;
     const ativa = v.status !== "cancelada";
@@ -118,6 +140,9 @@ export async function carregarDia(data: string): Promise<ViagemDoDia[]> {
         alertas.push({ tipo: "erro", texto: `Excesso: ${daViagem.length - capacidade} aluno(s) além da capacidade.` });
       }
       for (const o of onibus) {
+        if (o.compartilhado && o.alocados + o.outrasLinhas > o.capacidade) {
+          alertas.push({ tipo: "erro", texto: `Ônibus ${o.placa} compartilhado: ${o.alocados + o.outrasLinhas} alunos nas linhas para ${o.capacidade} lugares.` });
+        }
         if (!o.motorista_id) alertas.push({ tipo: "alerta", texto: `Ônibus ${o.placa} sem motorista.` });
         if (o.situacao === "manutencao") alertas.push({ tipo: "erro", texto: `Ônibus ${o.placa} está em manutenção.` });
       }

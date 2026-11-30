@@ -103,12 +103,15 @@ function CartaoViagemDia({
   onibus,
   motoristas,
   pares = [],
+  compartilhaveis = [],
 }: {
   v: ViagemDoDia;
   onibus: Opcao[];
   motoristas: Opcao[];
   /** Viagens do sentido contrário (mesma cidade e dia) para casar ida e volta. */
   pares?: ViagemDoDia[];
+  /** Ônibus compartilhados por outras linhas deste horário (podem receber esta também). */
+  compartilhaveis?: { onibus_id: string; placa: string; motorista_nome: string | null; ocupados: number; capacidade: number }[];
 }) {
   const Icone = v.sentido === "ida" ? ArrowUpRight : v.sentido === "volta" ? ArrowDownLeft : MoveRight;
   const cor = v.sentido === "ida" ? "from-azul-500 to-azul-700" : v.sentido === "volta" ? "from-emerald-400 to-teal-600" : "from-slate-400 to-slate-600";
@@ -170,8 +173,13 @@ function CartaoViagemDia({
             )
           ) : (
             v.onibus.map((o) => (
-              <span key={o.id} className="rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-bold text-white" title={o.motorista_nome ?? "sem motorista"}>
+              <span
+                key={o.id}
+                className={cx("rounded px-1.5 py-0.5 text-[11px] font-bold text-white", o.compartilhado ? "bg-azul-700" : "bg-slate-900")}
+                title={`${o.motorista_nome ?? "sem motorista"}${o.compartilhado ? " · compartilhado com outras linhas" : ""}`}
+              >
                 {o.placa}
+                {o.compartilhado && " ⇄"}
               </span>
             ))
           )}
@@ -311,6 +319,26 @@ function CartaoViagemDia({
                   ))}
                 </Selecao>
               </div>
+              <label className="flex items-start gap-2 text-xs text-slate-700">
+                <input type="checkbox" name="compartilhado" className="mt-0.5 size-4 accent-azul-600" />
+                <span>
+                  <strong>Compartilhar ônibus</strong> com outras linhas deste horário (mesma cidade e sentido). Aceita linhas até o limite de
+                  lugares; a que não couber é recusada.
+                </span>
+              </label>
+              {compartilhaveis.length > 0 && (
+                <p className="rounded-lg bg-azul-50 px-2.5 py-1.5 text-xs text-azul-900">
+                  Compartilhados neste horário:{" "}
+                  {compartilhaveis.map((c, i) => (
+                    <span key={c.onibus_id}>
+                      {i > 0 && " · "}
+                      <strong>{c.placa}</strong> ({c.ocupados}/{c.capacidade}
+                      {c.motorista_nome ? `, ${c.motorista_nome.split(" ")[0]}` : ""})
+                    </span>
+                  ))}
+                  . Para colocar esta linha num deles, escolha o ônibus e marque “Compartilhar ônibus”.
+                </p>
+              )}
               {pares.length > 0 && (
                 <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
                   Usar o mesmo ônibus e motorista também na {v.sentido === "ida" ? "volta" : "ida"}:
@@ -419,6 +447,24 @@ function TabelaViagens({ viagens, onibus, motoristas }: { viagens: ViagemDoDia[]
             v={v}
             onibus={onibus}
             motoristas={motoristas}
+            compartilhaveis={[
+              ...new Map(
+                viagens
+                  .filter(
+                    (x) =>
+                      x.id !== v.id &&
+                      x.status !== "cancelada" &&
+                      x.cidade === v.cidade &&
+                      x.sentido === v.sentido &&
+                      Math.abs(new Date(x.saida_em).getTime() - new Date(v.saida_em).getTime()) <= 30 * 60_000,
+                  )
+                  .flatMap((x) => x.onibus.filter((o) => o.compartilhado && !v.onibus.some((y) => y.onibus_id === o.onibus_id)))
+                  .map((o) => [
+                    o.onibus_id,
+                    { onibus_id: o.onibus_id, placa: o.placa, motorista_nome: o.motorista_nome, ocupados: o.alocados + o.outrasLinhas, capacidade: o.capacidade },
+                  ]),
+              ).values(),
+            ]}
             pares={viagens.filter(
               (x) =>
                 x.cidade === v.cidade &&

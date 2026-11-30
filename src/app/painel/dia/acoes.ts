@@ -40,15 +40,17 @@ async function redistribuir(supabase: Cliente, viagem: string): Promise<"previa"
 }
 
 /** Coloca um ônibus (e motorista) numa viagem do dia e já distribui os alunos. O primeiro é o "escolhido"; os seguintes, extras. */
-async function colocarOnibus(supabase: Cliente, viagem: string, onibus: string, motorista: string | null): Promise<string> {
+async function colocarOnibus(supabase: Cliente, viagem: string, onibus: string, motorista: string | null, compartilhado = false): Promise<string> {
   const { count } = await supabase.from("viagem_dia_onibus").select("id", { count: "exact", head: true }).eq("viagem_dia_id", viagem);
-  const { error } = await supabase.from("viagem_dia_onibus").insert({ viagem_dia_id: viagem, onibus_id: onibus, motorista_id: motorista, extra: (count ?? 0) > 0 });
+  const { error } = await supabase
+    .from("viagem_dia_onibus")
+    .insert({ viagem_dia_id: viagem, onibus_id: onibus, motorista_id: motorista, extra: (count ?? 0) > 0, compartilhado });
   if (error) {
     if (error.code === "23505") throw new ErroValidacao("Este ônibus já está nesta viagem.");
     throw error;
   }
   const r = await redistribuir(supabase, viagem);
-  const qual = count ? "Ônibus extra adicionado" : "Ônibus escolhido";
+  const qual = compartilhado ? "Ônibus compartilhado colocado" : count ? "Ônibus extra adicionado" : "Ônibus escolhido";
   if (r === "avisados") return `${qual}. Os alunos foram distribuídos e quem mudou de ônibus foi avisado.`;
   if (r === "previa") return `${qual}. Os alunos já foram distribuídos; o aviso “Seu ônibus” sai quando o prazo fechar.`;
   return `${qual}.`;
@@ -61,7 +63,7 @@ export async function adicionarOnibusDia(_: Estado, fd: FormData): Promise<Estad
     const viagem = campoObrigatorio(fd, "viagem_dia_id", "Viagem");
     const onibus = campoObrigatorio(fd, "onibus_id", "Ônibus");
     const motorista = campo(fd, "motorista_id");
-    let ok = await colocarOnibus(supabase, viagem, onibus, motorista);
+    let ok = await colocarOnibus(supabase, viagem, onibus, motorista, fd.get("compartilhado") === "on");
 
     // Ida e volta casadas: o mesmo ônibus e motorista também na viagem par (ex.: ida 16:30 e volta 22:00).
     const par = campo(fd, "par_viagem_id");
