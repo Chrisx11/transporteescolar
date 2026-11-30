@@ -27,32 +27,32 @@ export async function gerarViagens(_: Estado, fd: FormData): Promise<Estado> {
 type Cliente = Awaited<ReturnType<typeof criarClienteServidor>>;
 
 /**
- * Coloca um ônibus (e motorista) numa viagem do dia. O primeiro é o "escolhido";
- * os seguintes são extras. Se o prazo já fechou e era o primeiro, distribui os
- * alunos nele e avisa "Seu ônibus".
+ * Distribui de novo os alunos da viagem nos ônibus dela (agrupando por ponto).
+ * Com o prazo aberto ninguém é avisado; com o prazo fechado, avisa quem mudou.
+ * Retorna se houve aviso.
  */
-async function colocarOnibus(supabase: Cliente, viagem: string, onibus: string, motorista: string | null): Promise<"escolhido" | "alocado" | "extra"> {
+async function redistribuir(supabase: Cliente, viagem: string): Promise<"previa" | "avisados" | "nada"> {
+  const { data: v } = await supabase.from("viagens_dia").select("status").eq("id", viagem).single();
+  if (v?.status !== "agendada" && v?.status !== "prazo_fechado") return "nada";
+  const { error } = await supabase.rpc("alocar_viagem", { p_viagem: viagem });
+  if (error) throw error;
+  return v.status === "agendada" ? "previa" : "avisados";
+}
+
+/** Coloca um ônibus (e motorista) numa viagem do dia e já distribui os alunos. O primeiro é o "escolhido"; os seguintes, extras. */
+async function colocarOnibus(supabase: Cliente, viagem: string, onibus: string, motorista: string | null): Promise<string> {
   const { count } = await supabase.from("viagem_dia_onibus").select("id", { count: "exact", head: true }).eq("viagem_dia_id", viagem);
   const { error } = await supabase.from("viagem_dia_onibus").insert({ viagem_dia_id: viagem, onibus_id: onibus, motorista_id: motorista, extra: (count ?? 0) > 0 });
   if (error) {
     if (error.code === "23505") throw new ErroValidacao("Este ônibus já está nesta viagem.");
     throw error;
   }
-  if (count) return "extra";
-  const { data: v } = await supabase.from("viagens_dia").select("status").eq("id", viagem).single();
-  if (v?.status === "prazo_fechado") {
-    const { error: e2 } = await supabase.rpc("alocar_viagem", { p_viagem: viagem });
-    if (e2) throw e2;
-    return "alocado";
-  }
-  return "escolhido";
+  const r = await redistribuir(supabase, viagem);
+  const qual = count ? "Ônibus extra adicionado" : "Ônibus escolhido";
+  if (r === "avisados") return `${qual}. Os alunos foram distribuídos e quem mudou de ônibus foi avisado.`;
+  if (r === "previa") return `${qual}. Os alunos já foram distribuídos; o aviso “Seu ônibus” sai quando o prazo fechar.`;
+  return `${qual}.`;
 }
-
-const TEXTO = {
-  escolhido: "Ônibus escolhido. Quando o prazo fechar, os alunos são colocados nele.",
-  alocado: "Ônibus escolhido. Os alunos foram colocados nele e avisados.",
-  extra: "Ônibus extra adicionado. Use “Realocar alunos” para distribuir de novo.",
-};
 
 export async function adicionarOnibusDia(_: Estado, fd: FormData): Promise<Estado> {
   return executar(async () => {
@@ -61,8 +61,7 @@ export async function adicionarOnibusDia(_: Estado, fd: FormData): Promise<Estad
     const viagem = campoObrigatorio(fd, "viagem_dia_id", "Viagem");
     const onibus = campoObrigatorio(fd, "onibus_id", "Ônibus");
     const motorista = campo(fd, "motorista_id");
-    const r = await colocarOnibus(supabase, viagem, onibus, motorista);
-    let ok = TEXTO[r];
+    let ok = await colocarOnibus(supabase, viagem, onibus, motorista);
 
     // Ida e volta casadas: o mesmo ônibus e motorista também na viagem par (ex.: ida 16:30 e volta 22:00).
     const par = campo(fd, "par_viagem_id");
@@ -100,10 +99,14 @@ export async function removerOnibusDia(_: Estado, fd: FormData): Promise<Estado>
   return executar(async () => {
     await sessaoComPerfil("semtransp");
     const supabase = await criarClienteServidor();
-    const { error } = await supabase.from("viagem_dia_onibus").delete().eq("id", campoObrigatorio(fd, "id", "id"));
+    const id = campoObrigatorio(fd, "id", "id");
+    const { data: x } = await supabase.from("viagem_dia_onibus").select("viagem_dia_id").eq("id", id).single();
+    const { error } = await supabase.from("viagem_dia_onibus").delete().eq("id", id);
     if (error) throw error;
+    // Quem estava nesse ônibus vai para os que ficaram.
+    const r = x ? await redistribuir(supabase, x.viagem_dia_id) : "nada";
     atualizar();
-    return { ok: "Ônibus removido da viagem." };
+    return { ok: r === "nada" ? "Ônibus removido da viagem." : "Ônibus removido. Os alunos foram redistribuídos nos ônibus que ficaram." };
   });
 }
 
