@@ -100,7 +100,20 @@ function BarraOcupacao({ reservas, capacidade }: { reservas: number; capacidade:
   );
 }
 
-function CartaoViagemDia({ v, onibus, motoristas, irmas = [] }: { v: ViagemDoDia; onibus: Opcao[]; motoristas: Opcao[]; irmas?: ViagemDoDia[] }) {
+function CartaoViagemDia({
+  v,
+  onibus,
+  motoristas,
+  irmas = [],
+  pares = [],
+}: {
+  v: ViagemDoDia;
+  onibus: Opcao[];
+  motoristas: Opcao[];
+  irmas?: ViagemDoDia[];
+  /** Viagens do sentido contrário (mesma cidade e dia) para casar ida e volta. */
+  pares?: ViagemDoDia[];
+}) {
   const Icone = v.sentido === "ida" ? ArrowUpRight : v.sentido === "volta" ? ArrowDownLeft : MoveRight;
   const cor = v.sentido === "ida" ? "from-azul-500 to-azul-700" : v.sentido === "volta" ? "from-emerald-400 to-teal-600" : "from-slate-400 to-slate-600";
   const naoAbriu = v.status === "agendada" && !!v.abertura_em && new Date(v.abertura_em).getTime() > Date.now();
@@ -302,6 +315,20 @@ function CartaoViagemDia({ v, onibus, motoristas, irmas = [] }: { v: ViagemDoDia
                   ))}
                 </Selecao>
               </div>
+              {pares.length > 0 && (
+                <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
+                  Usar o mesmo ônibus e motorista também na {v.sentido === "ida" ? "volta" : "ida"}:
+                  <Selecao name="par_viagem_id" defaultValue="" aria-label="Viagem casada">
+                    <option value="">Não, só nesta viagem</option>
+                    {pares.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {HORA.format(new Date(x.saida_em))} · {x.nome}
+                        {x.onibus.length > 0 ? ` (já tem ${x.onibus.map((o) => o.placa).join(", ")})` : ""}
+                      </option>
+                    ))}
+                  </Selecao>
+                </label>
+              )}
               <BotaoEnviar variante="secundario" className="h-9">
                 <Plus /> {v.onibus.length === 0 ? "Escolher" : "Adicionar extra"}
               </BotaoEnviar>
@@ -425,6 +452,15 @@ function TabelaViagens({ viagens, onibus, motoristas }: { viagens: ViagemDoDia[]
             onibus={onibus}
             motoristas={motoristas}
             // Viagens do mesmo sentido e horário (até 30 min) que podem vir junto com esta.
+            pares={viagens.filter(
+              (x) =>
+                x.cidade === v.cidade &&
+                (x.sentido === "ida" || x.sentido === "volta") &&
+                (v.sentido === "ida" || v.sentido === "volta") &&
+                x.sentido !== v.sentido &&
+                (x.status === "agendada" || x.status === "prazo_fechado") &&
+                (v.sentido === "ida" ? x.saida_em > v.saida_em : x.saida_em < v.saida_em),
+            )}
             irmas={viagens.filter(
               (x) =>
                 x.id !== v.id &&
