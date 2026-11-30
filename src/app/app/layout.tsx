@@ -38,7 +38,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
 
   return (
     <>
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-[#f4f6fb] sm:my-6 sm:min-h-[calc(100dvh-3rem)] sm:overflow-hidden sm:rounded-[2rem] sm:shadow-elevada">
+    <div data-tema={sessao.perfil === "motorista" ? "motorista" : undefined} className="mx-auto flex min-h-dvh max-w-md flex-col bg-[#f4f6fb] sm:my-6 sm:min-h-[calc(100dvh-3rem)] sm:overflow-hidden sm:rounded-[2rem] sm:shadow-elevada">
       <header className="relative overflow-hidden bg-gradient-to-br from-azul-600 via-azul-700 to-azul-900 px-5 pb-16 pt-[max(1.5rem,calc(env(safe-area-inset-top)+0.75rem))] text-white">
         <div className="fundo-pontos absolute inset-0 opacity-50" aria-hidden />
         <div className="absolute -right-12 -top-12 size-48 rounded-full bg-destaque-400/25 blur-3xl" aria-hidden />

@@ -47,6 +47,73 @@ body {
   font-feature-settings: "cv11", "ss01";
 }
 
+
+/* ---------------------------------------------------------------------
+   Tema de cor de cada área (o mesmo das telas de acesso). O sistema todo
+   usa a paleta "azul"; dentro de [data-tema] ela vira a cor da área.
+   Aluno = azul (padrão), motorista = laranja, SEMEDUC = verde,
+   SEMTRANSP = roxo, Administração = grafite.
+   --------------------------------------------------------------------- */
+:root {
+  --tema-fundo: #0d1340;
+}
+[data-tema="motorista"] {
+  --color-azul-50: #fff7ed;
+  --color-azul-100: #ffedd5;
+  --color-azul-200: #fed7aa;
+  --color-azul-300: #fdba74;
+  --color-azul-400: #fb923c;
+  --color-azul-500: #f97316;
+  --color-azul-600: #ea580c;
+  --color-azul-700: #c2410c;
+  --color-azul-800: #9a3412;
+  --color-azul-900: #7c2d12;
+  --color-azul-950: #431407;
+  --tema-fundo: #2b0c05;
+}
+[data-tema="semeduc"] {
+  --color-azul-50: #ecfdf5;
+  --color-azul-100: #d1fae5;
+  --color-azul-200: #a7f3d0;
+  --color-azul-300: #6ee7b7;
+  --color-azul-400: #34d399;
+  --color-azul-500: #10b981;
+  --color-azul-600: #059669;
+  --color-azul-700: #047857;
+  --color-azul-800: #065f46;
+  --color-azul-900: #064e3b;
+  --color-azul-950: #022c22;
+  --tema-fundo: #01231b;
+}
+[data-tema="semtransp"] {
+  --color-azul-50: #f5f3ff;
+  --color-azul-100: #ede9fe;
+  --color-azul-200: #ddd6fe;
+  --color-azul-300: #c4b5fd;
+  --color-azul-400: #a78bfa;
+  --color-azul-500: #8b5cf6;
+  --color-azul-600: #7c3aed;
+  --color-azul-700: #6d28d9;
+  --color-azul-800: #5b21b6;
+  --color-azul-900: #4c1d95;
+  --color-azul-950: #2e1065;
+  --tema-fundo: #1e0a45;
+}
+[data-tema="admin"] {
+  --color-azul-50: #f8fafc;
+  --color-azul-100: #f1f5f9;
+  --color-azul-200: #e2e8f0;
+  --color-azul-300: #cbd5e1;
+  --color-azul-400: #94a3b8;
+  --color-azul-500: #64748b;
+  --color-azul-600: #475569;
+  --color-azul-700: #334155;
+  --color-azul-800: #1e293b;
+  --color-azul-900: #0f172a;
+  --color-azul-950: #020617;
+  --tema-fundo: #01040f;
+}
+
 /* Tabelas */
 .tabela thead th {
   background: #f8fafc;

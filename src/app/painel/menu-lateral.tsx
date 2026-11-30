@@ -10,7 +10,7 @@ import { Marca, cx } from "@/components/ui";
 import type { Perfil } from "@/lib/rotulos";
 import { COOKIE_MENU, INICIO, MENU, type ItemMenu } from "./navegacao";
 
-const FUNDO = "bg-gradient-to-b from-azul-900 via-azul-950 to-[#0d1340]";
+const FUNDO = "bg-gradient-to-b from-azul-900 via-azul-950 to-[var(--tema-fundo)]";
 const LARGURA = { aberto: 272, recolhido: 76 };
 
 function ativo(caminho: string, href: string) {

@@ -12,7 +12,8 @@ export default async function LayoutPainel({ children }: { children: React.React
   const recolhido = (await cookies()).get(COOKIE_MENU)?.value === "1";
 
   return (
-    <div className="flex min-h-dvh">
+    // data-tema: o painel ganha a cor da área (SEMEDUC verde, SEMTRANSP roxo, Administração grafite).
+    <div className="flex min-h-dvh" data-tema={sessao.perfil}>
       <MenuLateral perfil={sessao.perfil} recolhidoInicial={recolhido} />
       <div className="flex min-w-0 flex-1 flex-col">
         <BarraSuperior
