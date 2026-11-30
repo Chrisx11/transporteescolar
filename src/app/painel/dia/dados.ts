@@ -27,6 +27,7 @@ export type ViagemDoDia = {
   sentido: Sentido;
   saida_em: string;
   prazo_em: string | null;
+  abertura_em: string | null;
   status: StatusViagem;
   ocorrencia_descricao: string | null;
   alocada_em: string | null;
@@ -58,7 +59,7 @@ export async function carregarDia(data: string): Promise<ViagemDoDia[]> {
   const supabase = await criarClienteServidor();
   const { data: viagens } = await supabase
     .from("viagens_dia")
-    .select("id, nome, cidade, sentido, saida_em, prazo_em, status, ocorrencia_descricao, alocada_em")
+    .select("id, nome, cidade, sentido, saida_em, prazo_em, abertura_em, status, ocorrencia_descricao, alocada_em")
     .eq("data", data)
     .order("saida_em");
   const ids = (viagens ?? []).map((v) => v.id);
@@ -109,7 +110,10 @@ export async function carregarDia(data: string): Promise<ViagemDoDia[]> {
     const ativa = v.status !== "cancelada";
     const alertas: ViagemDoDia["alertas"] = [];
     if (ativa) {
-      if (onibus.length === 0) alertas.push({ tipo: "erro", texto: "Nenhum ônibus escalado." });
+      // O ônibus é escolhido conforme chegam as reservas: sem reserva, viagem sem ônibus não é problema.
+      if (onibus.length === 0 && daViagem.length > 0) {
+        alertas.push({ tipo: "erro", texto: `${daViagem.length} aluno(s) reservado(s) e nenhum ônibus escolhido.` });
+      }
       if (daViagem.length > capacidade && onibus.length > 0) {
         alertas.push({ tipo: "erro", texto: `Excesso: ${daViagem.length - capacidade} aluno(s) além da capacidade.` });
       }

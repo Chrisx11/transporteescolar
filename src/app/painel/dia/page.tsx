@@ -48,9 +48,18 @@ const HORA = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", h
 
 type Opcao = { id: string; rotulo: string };
 
+const DIA_HORA = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+
 function Prazo({ v }: { v: ViagemDoDia }) {
   if (!v.prazo_em) return <span className="text-xs text-slate-400">sem reserva</span>;
   const prazo = new Date(v.prazo_em);
+  if (v.status === "agendada" && v.abertura_em && new Date(v.abertura_em).getTime() > Date.now()) {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+        <Clock3 className="size-3.5" /> abre {DIA_HORA.format(new Date(v.abertura_em)).replace(",", " às")}
+      </span>
+    );
+  }
   const falta = prazo.getTime() - Date.now();
   if (v.status === "agendada" && falta > 0) {
     return (
@@ -92,10 +101,13 @@ function BarraOcupacao({ reservas, capacidade }: { reservas: number; capacidade:
 function CartaoViagemDia({ v, onibus, motoristas }: { v: ViagemDoDia; onibus: Opcao[]; motoristas: Opcao[] }) {
   const Icone = v.sentido === "ida" ? ArrowUpRight : v.sentido === "volta" ? ArrowDownLeft : MoveRight;
   const cor = v.sentido === "ida" ? "from-azul-500 to-azul-700" : v.sentido === "volta" ? "from-emerald-400 to-teal-600" : "from-slate-400 to-slate-600";
+  const naoAbriu = v.status === "agendada" && !!v.abertura_em && new Date(v.abertura_em).getTime() > Date.now();
   const status =
     v.sentido === "deslocamento_vazio" && v.status === "agendada"
       ? { rotulo: "Agendada", cor: "cinza" as const }
-      : STATUS_VIAGEM[v.status];
+      : naoAbriu
+        ? { rotulo: "Reserva ainda não abriu", cor: "cinza" as const }
+        : STATUS_VIAGEM[v.status];
   const cancelada = v.status === "cancelada";
   const reservavel = v.sentido !== "deslocamento_vazio";
   const livres = onibus.filter((o) => !v.onibus.some((x) => x.onibus_id === o.id));
@@ -140,7 +152,11 @@ function CartaoViagemDia({ v, onibus, motoristas }: { v: ViagemDoDia; onibus: Op
         </span>
         <span className="flex flex-wrap gap-1">
           {v.onibus.length === 0 ? (
-            <span className="text-xs text-red-600">sem ônibus</span>
+            v.reservas > 0 ? (
+              <span className="text-xs font-semibold text-red-600">escolher ônibus</span>
+            ) : (
+              <span className="text-xs text-slate-400">a definir</span>
+            )
           ) : (
             v.onibus.map((o) => (
               <span key={o.id} className="rounded bg-slate-900 px-1.5 py-0.5 text-[11px] font-bold text-white" title={o.motorista_nome ?? "sem motorista"}>
@@ -260,7 +276,7 @@ function CartaoViagemDia({ v, onibus, motoristas }: { v: ViagemDoDia; onibus: Op
         {!cancelada && (
           <details className="group rounded-xl border border-dashed border-slate-200 open:border-solid open:bg-slate-50/60">
             <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs font-semibold text-azul-700">
-              <Plus className="size-3.5" /> Adicionar ônibus extra
+              <Plus className="size-3.5" /> {v.onibus.length === 0 ? "Escolher ônibus" : excesso ? "Adicionar ônibus extra (faltam lugares)" : "Adicionar ônibus extra"}
             </summary>
             <Formulario acao={adicionarOnibusDia} className="gap-2 px-3 pb-3">
               <input type="hidden" name="viagem_dia_id" value={v.id} />
@@ -285,7 +301,7 @@ function CartaoViagemDia({ v, onibus, motoristas }: { v: ViagemDoDia; onibus: Op
                 </Selecao>
               </div>
               <BotaoEnviar variante="secundario" className="h-9">
-                <Plus /> Adicionar
+                <Plus /> {v.onibus.length === 0 ? "Escolher" : "Adicionar extra"}
               </BotaoEnviar>
             </Formulario>
           </details>

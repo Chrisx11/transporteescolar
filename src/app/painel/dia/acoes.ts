@@ -28,18 +28,33 @@ export async function adicionarOnibusDia(_: Estado, fd: FormData): Promise<Estad
   return executar(async () => {
     await sessaoComPerfil("semtransp");
     const supabase = await criarClienteServidor();
+    const viagem = campoObrigatorio(fd, "viagem_dia_id", "Viagem");
+    // O primeiro ônibus é o "escolhido"; os seguintes são extras (quando o primeiro não basta).
+    const { count } = await supabase.from("viagem_dia_onibus").select("id", { count: "exact", head: true }).eq("viagem_dia_id", viagem);
     const { error } = await supabase.from("viagem_dia_onibus").insert({
-      viagem_dia_id: campoObrigatorio(fd, "viagem_dia_id", "Viagem"),
+      viagem_dia_id: viagem,
       onibus_id: campoObrigatorio(fd, "onibus_id", "Ônibus"),
       motorista_id: campo(fd, "motorista_id"),
-      extra: true,
+      extra: (count ?? 0) > 0,
     });
     if (error) {
       if (error.code === "23505") throw new ErroValidacao("Este ônibus já está nesta viagem.");
       throw error;
     }
+    // Primeiro ônibus numa viagem com prazo já fechado: coloca os alunos nele e avisa "Seu ônibus".
+    if (!count) {
+      const { data: v } = await supabase.from("viagens_dia").select("status").eq("id", viagem).single();
+      if (v?.status === "prazo_fechado") {
+        const { error: e2 } = await supabase.rpc("alocar_viagem", { p_viagem: viagem });
+        if (e2) throw e2;
+        atualizar();
+        return { ok: "Ônibus escolhido. Os alunos foram colocados nele e avisados." };
+      }
+    }
     atualizar();
-    return { ok: "Ônibus adicionado. Use “Realocar alunos” para distribuir de novo." };
+    return {
+      ok: count ? "Ônibus extra adicionado. Use “Realocar alunos” para distribuir de novo." : "Ônibus escolhido. Quando o prazo fechar, os alunos são colocados nele.",
+    };
   });
 }
 
