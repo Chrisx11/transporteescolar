@@ -22,6 +22,7 @@ type Ponto = {
   linha: "campos" | "itaperuna" | null;
   embarque: boolean;
   desembarque: boolean;
+  ordem_desembarque: number | null;
 };
 
 const GRUPOS: { chave: string; titulo: string; ajuda: string; filtro: (p: Ponto) => boolean }[] = [
@@ -95,7 +96,10 @@ export default async function PaginaPontos({ searchParams }: { searchParams: Pro
                     <tbody>
                       {daCidade.map((p) => (
                         <tr key={p.id} className={p.ativo ? "" : "opacity-50"}>
-                          <td>{p.ordem}</td>
+                          <td className="whitespace-nowrap text-xs">
+                            {p.embarque && <span className="block">Emb. {p.ordem}</span>}
+                            {p.desembarque && <span className="block text-slate-500">Des. {p.ordem_desembarque ?? p.ordem}</span>}
+                          </td>
                           <td className="font-medium">
                             {p.nome} {!p.ativo && <Selo>inativo</Selo>}
                             <span className="mt-0.5 flex gap-1">
@@ -157,9 +161,14 @@ export default async function PaginaPontos({ searchParams }: { searchParams: Pro
               <Entrada name="nome" defaultValue={atual?.nome} required placeholder="Ex.: Praça da Matriz" />
             </Campo>
             <TipoPonto cidade={atual?.cidade} linha={atual?.linha} />
-            <Campo rotulo="Ordem na rota" ajuda="Define a sequência da rota e a ordem da lista do motorista.">
-              <Entrada name="ordem" type="number" min={0} defaultValue={atual?.ordem ?? 0} className="w-28" />
-            </Campo>
+            <div className="grid grid-cols-2 gap-3">
+              <Campo rotulo="Ordem no embarque" ajuda="Sequência da rota e da lista do motorista.">
+                <Entrada name="ordem" type="number" min={0} defaultValue={atual?.ordem ?? 0} />
+              </Campo>
+              <Campo rotulo="Ordem no desembarque" ajuda="Vazio = mesma do embarque.">
+                <Entrada name="ordem_desembarque" type="number" min={0} defaultValue={atual?.ordem_desembarque ?? ""} />
+              </Campo>
+            </div>
             <Campo rotulo="Endereço">
               <Entrada name="endereco" defaultValue={atual?.endereco ?? ""} />
             </Campo>

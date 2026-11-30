@@ -41,6 +41,8 @@ export type PontoOpcao = {
   /** Serve para embarque / desembarque (sem a informação = serve aos dois). */
   embarque?: boolean;
   desembarque?: boolean;
+  /** Posição na lista de desembarque (vazio = usa a ordem de embarque). */
+  ordem_desembarque?: number | null;
 };
 
 export type ResultadoFrequencia = "presente" | "falta" | "nao_retornou" | "anulada" | "justificada";

@@ -28,7 +28,7 @@ export default async function HojeAluno({ searchParams }: { searchParams: Promis
     supabase.from("alunos").select("situacao, matricula_validade").eq("usuario_id", sessao.id).maybeSingle(),
     supabase.rpc("minhas_viagens", { p_data: hoje }),
     supabase.rpc("minhas_viagens", { p_data: amanha }),
-    supabase.from("pontos").select("id, nome, cidade, ordem, linha, embarque, desembarque").eq("ativo", true).order("ordem").order("nome"),
+    supabase.from("pontos").select("id, nome, cidade, ordem, linha, embarque, desembarque, ordem_desembarque").eq("ativo", true).order("ordem").order("nome"),
     supabase.rpc("minha_volta_2030"),
   ]);
   // Banco ainda sem as colunas embarque/desembarque: busca sem elas (todos servem para os dois).

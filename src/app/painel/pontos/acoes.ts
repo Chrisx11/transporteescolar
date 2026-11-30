@@ -25,6 +25,7 @@ export async function salvarPonto(_: Estado, fd: FormData): Promise<Estado> {
       lat: numeroOuNulo(campo(fd, "lat"), "Latitude"),
       lng: numeroOuNulo(campo(fd, "lng"), "Longitude"),
       ordem: Number(campo(fd, "ordem") ?? 0),
+      ordem_desembarque: campo(fd, "ordem_desembarque") === null ? null : Number(campo(fd, "ordem_desembarque")),
       ativo: fd.get("ativo") === "on",
       embarque: fd.get("embarque") === "on",
       desembarque: fd.get("desembarque") === "on",
