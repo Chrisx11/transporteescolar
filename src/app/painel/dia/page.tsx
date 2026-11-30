@@ -12,6 +12,7 @@ import {
   Clock3,
   Gauge,
   ListChecks,
+  Merge,
   MoveRight,
   Plus,
   RefreshCw,
@@ -35,6 +36,7 @@ import {
   adicionarOnibusDia,
   cancelarViagem,
   gerarViagens,
+  juntarViagens,
   marcarOcorrencia,
   reaplicarEscala,
   realocar,
@@ -98,7 +100,7 @@ function BarraOcupacao({ reservas, capacidade }: { reservas: number; capacidade:
   );
 }
 
-function CartaoViagemDia({ v, onibus, motoristas }: { v: ViagemDoDia; onibus: Opcao[]; motoristas: Opcao[] }) {
+function CartaoViagemDia({ v, onibus, motoristas, irmas = [] }: { v: ViagemDoDia; onibus: Opcao[]; motoristas: Opcao[]; irmas?: ViagemDoDia[] }) {
   const Icone = v.sentido === "ida" ? ArrowUpRight : v.sentido === "volta" ? ArrowDownLeft : MoveRight;
   const cor = v.sentido === "ida" ? "from-azul-500 to-azul-700" : v.sentido === "volta" ? "from-emerald-400 to-teal-600" : "from-slate-400 to-slate-600";
   const naoAbriu = v.status === "agendada" && !!v.abertura_em && new Date(v.abertura_em).getTime() > Date.now();
@@ -334,6 +336,34 @@ function CartaoViagemDia({ v, onibus, motoristas }: { v: ViagemDoDia; onibus: Op
             confirmar="Trocar os ônibus desta viagem pelos da escala modelo? Ônibus extras serão removidos."
           />
         )}
+        {v.status === "prazo_fechado" && irmas.length > 0 && (
+          <details>
+            <summary className="flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-azul-700 hover:bg-azul-50">
+              <Merge className="size-3.5" /> Juntar outras viagens nesta
+            </summary>
+            <Formulario
+              acao={juntarViagens}
+              confirmar="Trazer para esta viagem os alunos das viagens marcadas? Elas ficam canceladas como unidas (sem falta) e os alunos são avisados."
+              className="mt-2 gap-2 rounded-xl bg-white p-3 ring-1 ring-slate-200"
+            >
+              <input type="hidden" name="id" value={v.id} />
+              <p className="text-xs text-slate-500">Os alunos das viagens marcadas vêm para esta e são distribuídos nos ônibus dela.</p>
+              {irmas.map((x) => (
+                <label key={x.id} className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="origens" value={x.id} className="size-4 accent-azul-600" />
+                  {x.nome} · {HORA.format(new Date(x.saida_em))} · <span className="text-slate-500">{x.reservas} aluno(s)</span>
+                </label>
+              ))}
+              <p className="text-xs text-slate-500">
+                Total depois de juntar: <strong>{v.reservas + irmas.reduce((s, x) => s + x.reservas, 0)}</strong> aluno(s) (se marcar todas) · lugares nesta viagem:{" "}
+                <strong>{v.capacidade}</strong>
+              </p>
+              <BotaoEnviar variante="secundario" className="h-9">
+                <Merge /> Juntar
+              </BotaoEnviar>
+            </Formulario>
+          </details>
+        )}
         {reservavel && !cancelada && v.status !== "com_ocorrencia" && v.status !== "agendada" && (
           <details className="ml-auto">
             <summary className="flex h-8 cursor-pointer list-none items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold text-amber-700 hover:bg-amber-50">
@@ -389,7 +419,21 @@ function TabelaViagens({ viagens, onibus, motoristas }: { viagens: ViagemDoDia[]
           <span className="text-right">Alertas</span>
         </div>
         {viagens.map((v) => (
-          <CartaoViagemDia key={v.id} v={v} onibus={onibus} motoristas={motoristas} />
+          <CartaoViagemDia
+            key={v.id}
+            v={v}
+            onibus={onibus}
+            motoristas={motoristas}
+            // Viagens do mesmo sentido e horário (até 30 min) que podem vir junto com esta.
+            irmas={viagens.filter(
+              (x) =>
+                x.id !== v.id &&
+                x.cidade === v.cidade &&
+                x.sentido === v.sentido &&
+                x.status === "prazo_fechado" &&
+                Math.abs(new Date(x.saida_em).getTime() - new Date(v.saida_em).getTime()) <= 30 * 60_000,
+            )}
+          />
         ))}
       </div>
     </div>

@@ -164,3 +164,18 @@ export async function moverReserva(_: Estado, fd: FormData): Promise<Estado> {
     return { ok: "Aluno movido." };
   });
 }
+
+/** Traz para esta viagem os alunos de outras do mesmo horário (poucos alunos em cada uma). */
+export async function juntarViagens(_: Estado, fd: FormData): Promise<Estado> {
+  return executar(async () => {
+    await sessaoComPerfil("semtransp");
+    const destino = campoObrigatorio(fd, "id", "Viagem");
+    const origens = fd.getAll("origens").map(String).filter(Boolean);
+    if (origens.length === 0) throw new ErroValidacao("Marque as viagens que vão junto.");
+    const supabase = await criarClienteServidor();
+    const { data, error } = await supabase.rpc("juntar_viagens", { p_destino: destino, p_origens: origens });
+    if (error) throw error;
+    atualizar();
+    return { ok: `Viagens unidas: ${data ?? 0} aluno(s) trazido(s) e avisado(s).` };
+  });
+}
