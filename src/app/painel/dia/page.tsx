@@ -106,7 +106,7 @@ function CartaoViagemDia({ v, onibus, motoristas }: { v: ViagemDoDia; onibus: Op
     v.sentido === "deslocamento_vazio" && v.status === "agendada"
       ? { rotulo: "Agendada", cor: "cinza" as const }
       : naoAbriu
-        ? { rotulo: "Reserva ainda não abriu", cor: "cinza" as const }
+        ? { rotulo: "Ainda não abriu", cor: "cinza" as const }
         : STATUS_VIAGEM[v.status];
   const cancelada = v.status === "cancelada";
   const reservavel = v.sentido !== "deslocamento_vazio";
@@ -372,12 +372,12 @@ function CartaoViagemDia({ v, onibus, motoristas }: { v: ViagemDoDia; onibus: Op
 }
 
 /** Colunas da tabela de viagens (cabeçalho e linhas usam a mesma grade). */
-const COLUNAS = "grid grid-cols-[88px_minmax(180px,2fr)_130px_minmax(150px,1.3fr)_90px_90px_minmax(90px,1fr)_56px] gap-3";
+const COLUNAS = "grid grid-cols-[84px_minmax(200px,2fr)_160px_minmax(170px,1.3fr)_90px_100px_minmax(110px,1fr)_60px] items-center gap-4";
 
 function TabelaViagens({ viagens, onibus, motoristas }: { viagens: ViagemDoDia[]; onibus: Opcao[]; motoristas: Opcao[] }) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-suave">
-      <div className="min-w-[980px]">
+      <div className="min-w-[1100px]">
         <div className={cx(COLUNAS, "border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500")}>
           <span className="pl-6">Saída</span>
           <span>Viagem</span>
