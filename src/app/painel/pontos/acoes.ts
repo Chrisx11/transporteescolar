@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { sessaoComPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
+import { nomePadrao } from "@/lib/formatos";
 import { campo, campoObrigatorio, ErroValidacao, executar, type Estado } from "@/lib/acoes";
 
 const atualizar = () => revalidatePath("/painel/pontos");
@@ -23,9 +24,9 @@ export async function salvarPonto(_: Estado, fd: FormData): Promise<Estado> {
     const cidade = campoObrigatorio(fd, "cidade", "Cidade");
     if (!["italva", "campos", "itaperuna"].includes(cidade)) throw new ErroValidacao("Escolha a cidade do ponto.");
     const dados = {
-      nome: campoObrigatorio(fd, "nome", "Nome"),
+      nome: nomePadrao(campoObrigatorio(fd, "nome", "Nome")),
       cidade,
-      endereco: campo(fd, "endereco"),
+      endereco: ((e) => (e ? nomePadrao(e) : null))(campo(fd, "endereco")),
       lat: numeroOuNulo(campo(fd, "lat"), "Latitude"),
       lng: numeroOuNulo(campo(fd, "lng"), "Longitude"),
       ativo: fd.get("ativo") === "on",
