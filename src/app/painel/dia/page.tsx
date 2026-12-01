@@ -256,7 +256,7 @@ function CartaoViagemDia({
         )}
         {v.linhas.length > 0 && (
           <p className="text-xs text-slate-500">
-            Os ônibus vêm das linhas <strong>{v.linhas.join(", ")}</strong>. Aqui, só coloque ônibus a mais.
+            Volta da linha <strong>{v.linhas.join(", ")}</strong>: o ônibus vem da ida dela. Aqui, só coloque ônibus a mais.
           </p>
         )}
         {v.podeAdiantar && !cancelada && (

@@ -27,10 +27,19 @@ export default async function PaginaTrocaHorario() {
     supabase.from("parametros").select("valor").eq("chave", "excecao_antecedencia_max_dias").maybeSingle(),
   ]);
   const hoje = hojeSP();
+  // Cada linha tem a sua volta; para o aluno, uma volta por horário ("Volta 22:00").
+  const lista = ((modelos ?? []) as Modelo[]).filter(
+    (m, i, todos) => m.sentido === "ida" || todos.findIndex((x) => x.sentido === "volta" && x.cidade === m.cidade && x.hora_saida === m.hora_saida) === i,
+  );
+  const comVolta = (m: Modelo) => (m.sentido === "volta" ? { ...m, nome: `Volta ${m.hora_saida.slice(0, 5)}` } : m);
+  const listaPedidos = ((pedidos ?? []) as unknown as Pedido[]).map((p) => ({
+    ...p,
+    volta: p.volta ? { ...p.volta, nome: `Volta ${p.volta.hora_saida.slice(0, 5)}` } : p.volta,
+  }));
   return (
     <TelaTrocaHorario
-      modelos={(modelos ?? []) as Modelo[]}
-      pedidos={(pedidos ?? []) as unknown as Pedido[]}
+      modelos={lista.map(comVolta)}
+      pedidos={listaPedidos}
       hoje={hoje}
       maximo={somarDias(hoje, Number(p?.valor ?? 60))}
     />

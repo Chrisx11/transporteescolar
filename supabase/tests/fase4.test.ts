@@ -1,9 +1,10 @@
 /**
  * Fase 4 — volta 20:30 de Itaperuna (seção 9). Cenários obrigatórios 11, 12 e 13.
  * Calendário: 25/10/2026 = domingo, 26/10 = segunda, 27/10 = terça.
- * Duas linhas de Itaperuna com ida 17:00 e volta 22:00 no mesmo ônibus: "Ida noite" com o I1
- * (3 lugares, motorista M1) e "Ida noite B" com o I2 (2 lugares, motorista M2). A logística dá
- * a permissão para adiantar à linha do I1. M3 não está escalado.
+ * Duas linhas de Itaperuna, cada uma com ida 17:00 e a sua volta 22:00 no mesmo ônibus:
+ * "Ida noite"/"Volta noite" com o I1 (3 lugares, motorista M1) e "Ida noite B"/"Volta noite B"
+ * com o I2 (2 lugares, motorista M2). Os alunos reservam a "Volta noite". A logística dá a
+ * permissão para adiantar à linha do I1. M3 não está escalado.
  */
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -72,10 +73,18 @@ beforeAll(async () => {
        values ('itaperuna', 'Ida noite B', 'ida', '17:00', 60, 'mesmo_dia', '15:00', '{1,2,3,4,5,6}') returning id`,
     )
   ).rows[0].id;
+  const voltaB = (
+    await db.query<{ id: string }>(
+      `insert into viagens_modelo (cidade, nome, sentido, hora_saida, duracao_min, prazo_tipo, prazo_hora, dias_semana)
+       values ('itaperuna', 'Volta noite B', 'volta', '22:00', 60, 'mesmo_dia', '15:00', '{1,2,3,4,5,6}') returning id`,
+    )
+  ).rows[0].id;
   await db.query(
-    "update viagens_modelo set volta_modelo_id = (select id from viagens_modelo where cidade = 'itaperuna' and nome = 'Volta noite'), pode_adiantar = true where id in ($1, $2)",
-    [ids.idaA, ids.idaB],
+    "update viagens_modelo set volta_modelo_id = (select id from viagens_modelo where cidade = 'itaperuna' and nome = 'Volta noite'), pode_adiantar = true where id = $1",
+    [ids.idaA],
   );
+  await db.query("update viagens_modelo set volta_modelo_id = $2, pode_adiantar = true where id = $1", [ids.idaB, voltaB]);
+  ids.voltaB = voltaB;
   await db.query(
     `insert into escala_modelo (viagem_modelo_id, dia_semana, onibus_id, motorista_id)
      select e.m, d, e.o, e.mot from unnest(array[1, 2]) d, (values ($1::uuid, $3::uuid, $5::uuid), ($2::uuid, $4::uuid, $6::uuid)) as e(o, mot, m)`,
@@ -104,9 +113,14 @@ describe("liberação pelo motorista", () => {
     expect((await info(M2)).pode_ver).toBe(false);
   });
 
-  it("a volta das 22:00 tem os ônibus das duas linhas", async () => {
+  it("cada volta das 22:00 tem o ônibus da sua linha", async () => {
     const r = await db.query<{ onibus_id: string }>("select onibus_id from viagem_dia_onibus where viagem_dia_id = $1", [await v22("2026-10-26")]);
-    expect(r.rows.map((x) => x.onibus_id).sort()).toEqual([ids.i1, ids.i2].sort());
+    expect(r.rows.map((x) => x.onibus_id)).toEqual([ids.i1]);
+    const b = await db.query<{ onibus_id: string }>(
+      "select x.onibus_id from viagem_dia_onibus x join viagens_dia vd on vd.id = x.viagem_dia_id where vd.viagem_modelo_id = $1 and vd.data = '2026-10-26'",
+      [ids.voltaB],
+    );
+    expect(b.rows.map((x) => x.onibus_id)).toEqual([ids.i2]);
   });
 
   it("antes das 18:30 não libera (2 horas antes da saída)", async () => {
@@ -164,12 +178,20 @@ describe("reserva e confirmação (cenário 11)", () => {
     expect(lista.map((l) => l.aluno_id).sort()).toEqual([A[0], A[1]].sort());
   });
 
-  it("o I1 sai da 22:00 e quem ficou vai para o I2", async () => {
+  it("o I1 sai da 22:00: a volta da linha dele é cancelada e quem ficou passa para a outra linha (I2)", async () => {
     const id22 = await v22("2026-10-26");
-    const onibus = await db.query<{ onibus_id: string }>("select onibus_id from viagem_dia_onibus where viagem_dia_id = $1", [id22]);
-    expect(onibus.rows.map((o) => o.onibus_id)).toEqual([ids.i2]);
-    const sem = await db.query("select 1 from reservas where viagem_dia_id = $1 and status = 'ativa' and viagem_dia_onibus_id is null", [id22]);
-    expect(sem.rows.length).toBe(0);
+    const onibus = await db.query("select 1 from viagem_dia_onibus where viagem_dia_id = $1", [id22]);
+    expect(onibus.rows.length).toBe(0);
+    const st = await db.query<{ status: string }>("select status from viagens_dia where id = $1", [id22]);
+    expect(st.rows[0].status).toBe("cancelada");
+    const ficaram = await db.query<{ aluno_id: string; prefixo: string }>(
+      `select r.aluno_id, o.prefixo from reservas r join viagens_dia vd on vd.id = r.viagem_dia_id
+         join viagem_dia_onibus x on x.id = r.viagem_dia_onibus_id join onibus o on o.id = x.onibus_id
+        where vd.viagem_modelo_id = $1 and vd.data = '2026-10-26' and r.status = 'ativa'`,
+      [ids.voltaB],
+    );
+    expect(ficaram.rows.map((x) => x.aluno_id).sort()).toEqual([A[2], A[3]].sort());
+    expect(new Set(ficaram.rows.map((x) => x.prefixo))).toEqual(new Set(["I2"]));
   });
 
   it("quem ficou na 22:00 vê no app o ônibus e o motorista novos (I2, motorista do I2)", async () => {
@@ -179,7 +201,7 @@ describe("reserva e confirmação (cenário 11)", () => {
       A[2],
       "select nome, onibus_prefixo, onibus_placa, motorista_nome from minhas_viagens('2026-10-26')",
     );
-    expect(minhas.find((m) => m.nome === "Volta noite")).toMatchObject({ onibus_prefixo: "I2", onibus_placa: "III2I22", motorista_nome: nomeM2 });
+    expect(minhas.find((m) => m.nome === "Volta noite B")).toMatchObject({ onibus_prefixo: "I2", onibus_placa: "III2I22", motorista_nome: nomeM2 });
   });
 
   it("o botão some: depois de confirmada, ninguém mais reserva", async () => {

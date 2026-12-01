@@ -65,16 +65,26 @@ export default async function PaginaAluno({ params }: { params: Promise<{ id: st
     aluno.residencia_path ? supabase.storage.from("documentos").createSignedUrl(aluno.residencia_path, 3600) : null,
   ]);
 
-  const rotas: Rota[] = ((viagens ?? []) as Viagem[])
-    .filter((v) => v.cidade === "campos" || v.cidade === "itaperuna")
-    .map((v) => ({
+  // Voltas: uma caixa por horário (cada linha tem a sua volta, mas liberar um horário libera as voltas de todas as linhas).
+  const todas = ((viagens ?? []) as Viagem[]).filter((v) => v.cidade === "campos" || v.cidade === "itaperuna");
+  const representante = new Map<string, string>(); // id da volta → id da primeira volta do mesmo horário
+  const rotas: Rota[] = [];
+  for (const v of todas) {
+    if (v.sentido === "volta") {
+      const igual = todas.find((x) => x.sentido === "volta" && x.cidade === v.cidade && x.hora_saida === v.hora_saida)!;
+      representante.set(v.id, igual.id);
+      if (igual.id !== v.id) continue;
+    }
+    const varias = v.sentido === "volta" && todas.filter((x) => x.sentido === "volta" && x.cidade === v.cidade && x.hora_saida === v.hora_saida).length > 1;
+    rotas.push({
       id: v.id,
       cidade: v.cidade as Rota["cidade"],
-      nome: v.nome,
+      nome: v.sentido === "volta" ? `Volta ${hhmm(v.hora_saida)}${varias ? " (todas as linhas)" : ""}` : v.nome,
       sentido: v.sentido as Rota["sentido"],
       hora: hhmm(v.hora_saida),
       dias: v.dias_semana,
-    }));
+    });
+  }
   const situacao = aluno.situacao as keyof typeof SITUACOES_ALUNO;
 
   return (
@@ -127,7 +137,7 @@ export default async function PaginaAluno({ params }: { params: Promise<{ id: st
             {rotas.length === 0 ? (
               <p className="text-sm text-amber-700">Nenhuma linha ativa. Cadastre em Transportes → Linhas e horários.</p>
             ) : (
-              <RotasAluno rotas={rotas} selecionadas={(rotasAluno ?? []).map((r) => r.viagem_modelo_id)} />
+              <RotasAluno rotas={rotas} selecionadas={(rotasAluno ?? []).map((r) => representante.get(r.viagem_modelo_id) ?? r.viagem_modelo_id)} />
             )}
           </Secao>
 

@@ -36,14 +36,15 @@ export default async function HojeAluno({ searchParams }: { searchParams: Promis
   const amanhaAberto = listaAmanha.some((v) => v.reserva_id || (v.motivo !== "ainda_nao_abriu" && v.motivo !== "nao_gerada"));
   const aba = (await searchParams).dia === "amanha" && amanhaAberto ? "amanha" : "hoje";
   const data = aba === "hoje" ? hoje : amanha;
-  const lista = aba === "hoje" ? ((deHoje ?? []) as MinhaViagem[]) : listaAmanha;
+  const listaBruta = aba === "hoje" ? ((deHoje ?? []) as MinhaViagem[]) : listaAmanha;
   // Pontos de embarque e desembarque de cada viagem do dia (escolhidos pela SEMTRANSP, na ordem da rota).
-  const idsViagens = lista.map((v) => v.viagem_dia_id).filter((x): x is string => !!x);
+  const idsViagens = listaBruta.map((v) => v.viagem_dia_id).filter((x): x is string => !!x);
   const { data: pts } = idsViagens.length ? await supabase.rpc("pontos_das_viagens", { p_viagens: idsViagens }) : { data: [] };
-  const pontos: PontosPorViagem = {};
+  const pontosBrutos: PontosPorViagem = {};
   for (const p of (pts ?? []) as { viagem_dia_id: string; tipo: "embarque" | "desembarque"; ponto_id: string; nome: string; cidade: PontoOpcao["cidade"]; ordem: number }[]) {
-    (pontos[p.viagem_dia_id] ??= { embarque: [], desembarque: [] })[p.tipo].push({ id: p.ponto_id, nome: p.nome, cidade: p.cidade, ordem: p.ordem });
+    (pontosBrutos[p.viagem_dia_id] ??= { embarque: [], desembarque: [] })[p.tipo].push({ id: p.ponto_id, nome: p.nome, cidade: p.cidade, ordem: p.ordem });
   }
+  const { lista, pontos } = agruparVoltas(listaBruta, pontosBrutos);
   const vencida = aluno?.matricula_validade && aluno.matricula_validade < hoje;
 
   return (
@@ -103,6 +104,47 @@ export default async function HojeAluno({ searchParams }: { searchParams: Promis
       )}
     </div>
   );
+}
+
+const HORA = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+
+/**
+ * Cada linha tem a sua volta, mas para o aluno as voltas do mesmo horário e
+ * cidade são uma escolha só ("VOLTA 22:00"): os pontos de todas aparecem juntos
+ * e o ponto escolhido decide a linha (reservar_no_horario). O id do grupo é
+ * "h:" + os ids das viagens do dia.
+ */
+function agruparVoltas(lista: MinhaViagem[], pontos: PontosPorViagem): { lista: MinhaViagem[]; pontos: PontosPorViagem } {
+  const grupos = new Map<string, MinhaViagem[]>();
+  for (const v of lista) {
+    if (v.sentido !== "volta" || !v.viagem_dia_id) continue;
+    const k = `${v.cidade}|${new Date(v.saida_em).getTime()}`;
+    grupos.set(k, [...(grupos.get(k) ?? []), v]);
+  }
+  const saida: MinhaViagem[] = [];
+  const novosPontos: PontosPorViagem = { ...pontos };
+  const vistos = new Set<string>();
+  for (const v of lista) {
+    if (v.sentido !== "volta" || !v.viagem_dia_id) {
+      saida.push(v);
+      continue;
+    }
+    const k = `${v.cidade}|${new Date(v.saida_em).getTime()}`;
+    if (vistos.has(k)) continue;
+    vistos.add(k);
+    const grupo = grupos.get(k)!;
+    const base = grupo.find((x) => x.reserva_id) ?? grupo.find((x) => !x.motivo) ?? grupo[0];
+    const id = grupo.length > 1 ? `h:${grupo.map((x) => x.viagem_dia_id).join(",")}` : base.viagem_dia_id!;
+    if (grupo.length > 1) {
+      const juntar = (tipo: "embarque" | "desembarque") =>
+        [...new Map(grupo.flatMap((x) => pontos[x.viagem_dia_id!]?.[tipo] ?? []).map((p) => [p.id, p])).values()].sort((a, b) =>
+          a.nome.localeCompare(b.nome, "pt-BR"),
+        );
+      novosPontos[id] = { embarque: juntar("embarque"), desembarque: juntar("desembarque") };
+    }
+    saida.push({ ...base, viagem_dia_id: id, nome: `VOLTA ${HORA.format(new Date(base.saida_em))}` });
+  }
+  return { lista: saida, pontos: novosPontos };
 }
 
 /**
