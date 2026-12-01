@@ -193,6 +193,23 @@ function CartaoViagemDia({
             ))
           )}
         </span>
+        <span className="flex min-w-0 flex-col text-xs leading-tight">
+          {v.onibus.length === 0 ? (
+            <span className="text-slate-400">—</span>
+          ) : (
+            v.onibus.map((o) =>
+              o.motorista_nome ? (
+                <span key={o.id} className="truncate text-slate-700" title={o.motorista_nome}>
+                  {o.motorista_nome}
+                </span>
+              ) : (
+                <span key={o.id} className="font-semibold text-amber-700">
+                  sem motorista
+                </span>
+              ),
+            )
+          )}
+        </span>
         <span className="text-right">
           {v.alertas.length > 0 && (
             <span
@@ -458,7 +475,7 @@ function CartaoViagemDia({
 }
 
 /** Colunas da tabela de viagens (cabeçalho e linhas usam a mesma grade). */
-const COLUNAS = "grid grid-cols-[84px_minmax(200px,2fr)_160px_minmax(170px,1.3fr)_90px_100px_minmax(110px,1fr)_60px] items-center gap-4";
+const COLUNAS = "grid grid-cols-[84px_minmax(200px,2fr)_150px_minmax(160px,1.2fr)_80px_96px_minmax(100px,0.9fr)_minmax(140px,1.2fr)_56px] items-center gap-4";
 
 function TabelaViagens({
   viagens,
@@ -473,7 +490,7 @@ function TabelaViagens({
 }) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-suave">
-      <div className="min-w-[1100px]">
+      <div className="min-w-[1240px]">
         <div className={cx(COLUNAS, "border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500")}>
           <span className="pl-6">Saída</span>
           <span>Viagem</span>
@@ -481,7 +498,8 @@ function TabelaViagens({
           <span>Prazo</span>
           <span>Reservas</span>
           <span>Embarcados</span>
-          <span>Ônibus</span>
+          <span>Veículo</span>
+          <span>Motorista</span>
           <span className="text-right">Alertas</span>
         </div>
         {viagens.map((v) => (
