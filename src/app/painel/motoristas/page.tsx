@@ -5,7 +5,7 @@ import { criarClienteServidor } from "@/lib/supabase/server";
 import { BotaoEnviar, Formulario } from "@/components/formulario";
 import { BotaoLink, Campo, Cartao, Entrada, Selo, Tabela, Titulo, Vazio, LinkAcao } from "@/components/ui";
 import { Validade } from "@/components/validade";
-import { formatarCpf } from "@/lib/cpf";
+import { mascararCpf } from "@/lib/cpf";
 import { salvarMotorista } from "./acoes";
 
 export const metadata: Metadata = { title: "Motoristas" };
@@ -53,7 +53,7 @@ export default async function PaginaMotoristas({ searchParams }: { searchParams:
               {lista.map((m) => (
                 <tr key={m.usuario_id}>
                   <td className="font-medium">{m.usuario.nome}</td>
-                  <td className="whitespace-nowrap">{formatarCpf(m.usuario.cpf)}</td>
+                  <td className="whitespace-nowrap">{mascararCpf(m.usuario.cpf)}</td>
                   <td>{m.usuario.telefone}</td>
                   <td>
                     <div className="flex flex-col gap-1">
@@ -89,7 +89,7 @@ export default async function PaginaMotoristas({ searchParams }: { searchParams:
                 <Entrada defaultValue={atual.usuario.nome} disabled />
               </Campo>
               <Campo rotulo="CPF">
-                <Entrada defaultValue={formatarCpf(atual.usuario.cpf)} disabled />
+                <Entrada defaultValue={mascararCpf(atual.usuario.cpf)} disabled />
               </Campo>
               <div className="grid grid-cols-2 gap-3">
                 <Campo rotulo="Telefone">

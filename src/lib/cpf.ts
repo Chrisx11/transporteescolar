@@ -24,6 +24,13 @@ export function formatarCpf(valor: string): string {
   return `${cpf.slice(0, 3)}.${cpf.slice(3, 6)}.${cpf.slice(6, 9)}-${cpf.slice(9)}`;
 }
 
+/** CPF mascarado para telas de consulta (LGPD): 12345678909 → 123.***.***-09 */
+export function mascararCpf(valor: string): string {
+  const cpf = limparCpf(valor);
+  if (cpf.length !== 11) return "***.***.***-**";
+  return `${cpf.slice(0, 3)}.***.***-${cpf.slice(9)}`;
+}
+
 /**
  * Regra usada nos cadastros e no login. Com ACEITAR_CPF_DE_TESTE=sim (só para testes),
  * aceita qualquer número de 11 dígitos, sem conferir os dígitos verificadores.
