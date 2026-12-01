@@ -1,8 +1,9 @@
 /**
  * Fase 4 — volta 20:30 de Itaperuna (seção 9). Cenários obrigatórios 11, 12 e 13.
  * Calendário: 25/10/2026 = domingo, 26/10 = segunda, 27/10 = terça.
- * Volta noite de Itaperuna (22:00, prazo 15:00) com dois ônibus: I1 (3 lugares, motorista M1)
- * e I2 (2 lugares, motorista M2). M3 não está escalado em Itaperuna.
+ * Duas linhas de Itaperuna com ida 17:00 e volta 22:00 no mesmo ônibus: "Ida noite" com o I1
+ * (3 lugares, motorista M1) e "Ida noite B" com o I2 (2 lugares, motorista M2). A logística dá
+ * a permissão para adiantar à linha do I1. M3 não está escalado.
  */
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -64,14 +65,28 @@ beforeAll(async () => {
   ids.i1 = i1.id;
   ids.i2 = i2.id;
   ids.token1 = i1.qr_token;
+  ids.idaA = (await db.query<{ id: string }>("select id from viagens_modelo where cidade = 'itaperuna' and nome = 'Ida noite'")).rows[0].id;
+  ids.idaB = (
+    await db.query<{ id: string }>(
+      `insert into viagens_modelo (cidade, nome, sentido, hora_saida, duracao_min, prazo_tipo, prazo_hora, dias_semana)
+       values ('itaperuna', 'Ida noite B', 'ida', '17:00', 60, 'mesmo_dia', '15:00', '{1,2,3,4,5,6}') returning id`,
+    )
+  ).rows[0].id;
+  await db.query(
+    "update viagens_modelo set volta_modelo_id = (select id from viagens_modelo where cidade = 'itaperuna' and nome = 'Volta noite'), pode_adiantar = true where id in ($1, $2)",
+    [ids.idaA, ids.idaB],
+  );
   await db.query(
     `insert into escala_modelo (viagem_modelo_id, dia_semana, onibus_id, motorista_id)
-     select m.id, d, o, mot from viagens_modelo m, unnest(array[1, 2]) d, (values ($1::uuid, $3::uuid), ($2::uuid, $4::uuid)) as e(o, mot)
-      where m.cidade = 'itaperuna' and m.nome = 'Volta noite'`,
-    [ids.i1, ids.i2, M1, M2],
+     select e.m, d, e.o, e.mot from unnest(array[1, 2]) d, (values ($1::uuid, $3::uuid, $5::uuid), ($2::uuid, $4::uuid, $6::uuid)) as e(o, mot, m)`,
+    [ids.i1, ids.i2, M1, M2, ids.idaA, ids.idaB],
   );
   await relogio(db, "2026-10-25 10:00:00-03");
   await como(db, SEMTRANSP, "select gerar_viagens_dia(2)");
+  for (const data of ["2026-10-26", "2026-10-27"]) {
+    const ida = (await db.query<{ id: string }>("select id from viagens_dia where viagem_modelo_id = $1 and data = $2", [ids.idaA, data])).rows[0].id;
+    await como(db, SEMTRANSP, "select definir_adiantar_2030($1, true)", [ida]);
+  }
   await relogio(db, "2026-10-26 10:00:00-03");
   await reservarTodas22("2026-10-26");
 }, 180_000);
@@ -81,10 +96,17 @@ describe("liberação pelo motorista", () => {
     expect(await falhaComo(db, M1, "select liberar_volta_2030($1, 2)", [ids.i1])).toMatch(/a partir das 18:30/);
   });
 
-  it("motorista que não está em Itaperuna não libera", async () => {
+  it("só o motorista da linha com a permissão libera (nem outro motorista de Itaperuna)", async () => {
     await relogio(db, "2026-10-26 15:05:00-03");
     await como(db, SEMTRANSP, "select fechar_prazos()");
-    expect(await falhaComo(db, M3, "select liberar_volta_2030($1, 2)", [ids.i1])).toMatch(/escalado em Itaperuna/);
+    expect(await falhaComo(db, M3, "select liberar_volta_2030()")).toMatch(/só o motorista da linha Ida noite/);
+    expect(await falhaComo(db, M2, "select liberar_volta_2030()")).toMatch(/só o motorista da linha Ida noite/);
+    expect((await info(M2)).pode_ver).toBe(false);
+  });
+
+  it("a volta das 22:00 tem os ônibus das duas linhas", async () => {
+    const r = await db.query<{ onibus_id: string }>("select onibus_id from viagem_dia_onibus where viagem_dia_id = $1", [await v22("2026-10-26")]);
+    expect(r.rows.map((x) => x.onibus_id).sort()).toEqual([ids.i1, ids.i2].sort());
   });
 
   it("antes das 18:30 não libera (2 horas antes da saída)", async () => {
@@ -93,24 +115,26 @@ describe("liberação pelo motorista", () => {
     expect((await info(M1)).motivo).toMatch(/a partir das 18:30/);
   });
 
-  it("mostra o mínimo sugerido: os que ficam precisam levar todos às 22:00", async () => {
+  it("mostra o mínimo: 22:00 menos os da 20:30 precisa caber nos ônibus que ficam", async () => {
     await relogio(db, "2026-10-26 18:40:00-03");
     const i = await info(M1);
     expect(i.reservas_22).toBe(4);
     expect(i.capacidade_22).toBe(5);
-    const onibus = i.onibus as { prefixo: string; minimo: number; fica: number }[];
-    // I1 sai (3 lugares): fica o I2 com 2 → mínimo 2. I2 sai: fica o I1 com 3 → mínimo 1.
-    expect(onibus.find((o) => o.prefixo === "I1")).toMatchObject({ minimo: 2, fica: 2 });
-    expect(onibus.find((o) => o.prefixo === "I2")).toMatchObject({ minimo: 1, fica: 3 });
+    expect(i.linha).toBe("Ida noite");
+    // O I1 (da linha) sai com 3 lugares: fica o I2 com 2 → precisa de 2 na 20:30.
+    expect(i.onibus).toEqual([expect.objectContaining({ prefixo: "I1", minimo: 2, fica: 2 })]);
   });
 
-  it("recusa mínimo abaixo do necessário e libera com o mínimo certo", async () => {
-    expect(await falhaComo(db, M1, "select liberar_volta_2030($1, 1)", [ids.i1])).toMatch(/entre 2 e 3/);
-    await como(db, M1, "select liberar_volta_2030($1, 2)", [ids.i1]);
+  it("libera com o ônibus da linha e o mínimo calculado", async () => {
+    await como(db, M1, "select liberar_volta_2030()");
+    const l = await db.query<{ onibus_id: string; vagas_minimas: number }>("select onibus_id, vagas_minimas from liberacoes_2030 where data = '2026-10-26'");
+    expect(l.rows[0]).toEqual({ onibus_id: ids.i1, vagas_minimas: 2 });
   });
 
-  it("cenário 13: segundo motorista não libera de novo", async () => {
-    expect(await falhaComo(db, M2, "select liberar_volta_2030($1, 1)", [ids.i2])).toMatch(/já foi liberada/);
+  it("cenário 13: a permissão não muda depois de liberada e ninguém libera de novo", async () => {
+    expect(await falhaComo(db, M1, "select liberar_volta_2030()")).toMatch(/já foi liberada/);
+    const idaB = (await db.query<{ id: string }>("select id from viagens_dia where viagem_modelo_id = $1 and data = '2026-10-26'", [ids.idaB])).rows[0].id;
+    expect(await falhaComo(db, SEMTRANSP, "select definir_adiantar_2030($1, true)", [idaB])).toMatch(/já foi liberada/);
   });
 });
 
@@ -179,7 +203,7 @@ describe("não completou até as 20:00 (cenário 12)", () => {
     await relogio(db, "2026-10-27 15:05:00-03");
     await como(db, SEMTRANSP, "select fechar_prazos()");
     await relogio(db, "2026-10-27 18:40:00-03");
-    await como(db, M2, "select liberar_volta_2030($1, 2)", [ids.i1]);
+    await como(db, M1, "select liberar_volta_2030()");
     await como(db, A[0], "select reservar_volta_2030()");
 
     // Depois das 20:00 ninguém reserva nem desiste.

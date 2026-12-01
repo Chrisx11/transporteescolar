@@ -11,7 +11,7 @@ import { adicionarEscala, copiarEscala, removerEscala } from "./acoes";
 
 export const metadata: Metadata = { title: "Escala semanal" };
 
-type Viagem = { id: string; cidade: Cidade; nome: string; sentido: Sentido; hora_saida: string; dias_semana: number[] };
+type Viagem = { id: string; cidade: Cidade; nome: string; sentido: Sentido; hora_saida: string; dias_semana: number[]; volta_modelo_id: string | null };
 type Item = {
   id: string;
   viagem_modelo_id: string;
@@ -27,7 +27,7 @@ export default async function PaginaEscala({ searchParams }: { searchParams: Pro
   const [{ data: viagens }, { data: itens }, { data: onibus }, { data: motoristas }] = await Promise.all([
     supabase
       .from("viagens_modelo")
-      .select("id, cidade, nome, sentido, hora_saida, dias_semana")
+      .select("id, cidade, nome, sentido, hora_saida, dias_semana, volta_modelo_id")
       .eq("ativa", true)
       .contains("dias_semana", [dia])
       .order("hora_saida"),
@@ -44,11 +44,18 @@ export default async function PaginaEscala({ searchParams }: { searchParams: Pro
   const listaMotoristas = ((motoristas ?? []) as unknown as { usuario_id: string; usuario: { nome: string; ativo: boolean } }[])
     .filter((m) => m.usuario.ativo)
     .sort((a, b) => a.usuario.nome.localeCompare(b.usuario.nome, "pt-BR"));
-  const semEscala = listaViagens.filter((v) => !listaItens.some((i) => i.viagem_modelo_id === v.id));
+  // Linhas que levam a cada volta: o ônibus da ida também faz a volta.
+  const linhasDa = (volta: string) => listaViagens.filter((l) => l.volta_modelo_id === volta);
+  const temOnibus = (v: Viagem) =>
+    listaItens.some((i) => i.viagem_modelo_id === v.id) || linhasDa(v.id).some((l) => listaItens.some((i) => i.viagem_modelo_id === l.id));
+  const semEscala = listaViagens.filter((v) => !temOnibus(v));
 
   return (
     <>
-      <Titulo icone={CalendarRange} descricao="Quais ônibus e motoristas fazem cada viagem em cada dia da semana. Pode ser ajustada no dia (Fase 2).">
+      <Titulo
+        icone={CalendarRange}
+        descricao="Quais ônibus e motoristas fazem cada linha em cada dia da semana. O ônibus da ida faz também a volta da linha; na volta, só coloque ônibus a mais. Pode ser ajustada no dia, no Painel do dia."
+      >
         Escala semanal
       </Titulo>
 
@@ -79,7 +86,9 @@ export default async function PaginaEscala({ searchParams }: { searchParams: Pro
       <div className="grid gap-4 md:grid-cols-2">
         {listaViagens.map((v) => {
           const daViagem = listaItens.filter((i) => i.viagem_modelo_id === v.id);
-          const capacidade = daViagem.reduce((s, i) => s + (i.onibus?.capacidade ?? 0), 0);
+          const volta = v.volta_modelo_id ? listaViagens.find((x) => x.id === v.volta_modelo_id) : undefined;
+          const dasLinhas = linhasDa(v.id).flatMap((l) => listaItens.filter((i) => i.viagem_modelo_id === l.id).map((i) => ({ ...i, linha: l.nome })));
+          const capacidade = [...daViagem, ...dasLinhas].reduce((s, i) => s + (i.onibus?.capacidade ?? 0), 0);
           return (
             <Cartao
               key={v.id}
@@ -94,7 +103,25 @@ export default async function PaginaEscala({ searchParams }: { searchParams: Pro
               }
               acoes={<span className="text-xs text-slate-500">{CIDADES[v.cidade]}</span>}
             >
+              {v.sentido === "ida" && (
+                <p className="mb-2 text-xs text-slate-500">
+                  {volta ? (
+                    <>
+                      O mesmo ônibus faz a volta das <strong>{hhmm(volta.hora_saida)}</strong> ({volta.nome}).
+                    </>
+                  ) : (
+                    "Sem volta: o ônibus volta vazio."
+                  )}
+                </p>
+              )}
               <ul className="mb-3 flex flex-col gap-2">
+                {dasLinhas.map((i) => (
+                  <li key={`linha-${i.id}`} className="rounded-lg bg-azul-50 px-3 py-2 text-sm text-azul-900">
+                    <strong>Ônibus {i.onibus?.prefixo}</strong> ({i.onibus?.capacidade} lugares) · vem da linha {i.linha}
+                    <br />
+                    <span className="text-azul-800/80">{i.motorista?.usuario?.nome ?? <em>sem motorista</em>}</span>
+                  </li>
+                ))}
                 {daViagem.map((i) => (
                   <li key={i.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm">
                     <span>
@@ -114,7 +141,7 @@ export default async function PaginaEscala({ searchParams }: { searchParams: Pro
  icone={<Trash2 />} />
                   </li>
                 ))}
-                {daViagem.length > 0 && (
+                {daViagem.length + dasLinhas.length > 0 && (
                   <li className="text-xs text-slate-500">Capacidade total: {capacidade} lugares</li>
                 )}
               </ul>

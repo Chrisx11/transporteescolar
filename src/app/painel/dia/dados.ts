@@ -26,6 +26,15 @@ export type OnibusDoDia = {
 
 export type ViagemDoDia = {
   id: string;
+  viagem_modelo_id: string;
+  /** Permissão para adiantar rota (volta 20:30) dada a esta linha neste dia. */
+  adiantar_2030: boolean;
+  /** Ida de uma linha: a volta do mesmo dia que o mesmo ônibus faz. */
+  voltaDaLinha: { id: string; saida_em: string; nome: string } | null;
+  /** Linha marcada como "pode adiantar a volta para 20:30". */
+  podeAdiantar: boolean;
+  /** Volta: linhas cujo ônibus faz esta volta. */
+  linhas: string[];
   nome: string;
   cidade: Cidade;
   sentido: Sentido;
@@ -62,13 +71,17 @@ type LinhaOnibus = {
 /** Viagens de uma data com escala, contagem de reservas e alertas do painel. */
 export async function carregarDia(data: string): Promise<ViagemDoDia[]> {
   const supabase = await criarClienteServidor();
-  const { data: viagens } = await supabase
-    .from("viagens_dia")
-    .select("id, nome, cidade, sentido, saida_em, prazo_em, abertura_em, status, ocorrencia_descricao, alocada_em")
-    .eq("data", data)
-    .order("saida_em");
+  const COLUNAS_VIAGEM = "id, viagem_modelo_id, nome, cidade, sentido, saida_em, prazo_em, abertura_em, status, ocorrencia_descricao, alocada_em";
+  const comLinha = await supabase.from("viagens_dia").select(`${COLUNAS_VIAGEM}, adiantar_2030`).eq("data", data).order("saida_em");
+  // Banco ainda sem as linhas: busca sem a coluna nova.
+  const viagens = comLinha.error
+    ? (await supabase.from("viagens_dia").select(COLUNAS_VIAGEM).eq("data", data).order("saida_em")).data?.map((v) => ({ ...v, adiantar_2030: false }))
+    : comLinha.data;
   const ids = (viagens ?? []).map((v) => v.id);
   if (ids.length === 0) return [];
+  const modelosR = await supabase.from("viagens_modelo").select("id, nome, volta_modelo_id, pode_adiantar");
+  const modelos = (modelosR.data ?? []) as { id: string; nome: string; volta_modelo_id: string | null; pode_adiantar: boolean }[];
+  const modeloPorId = new Map(modelos.map((m) => [m.id, m]));
 
   const COLUNAS_ONIBUS = "id, viagem_dia_id, onibus_id, motorista_id, extra, iniciada_em, encerrada_em, onibus(prefixo, placa, capacidade, situacao), motorista:motoristas(usuario:usuarios(nome))";
   const [escalaR, { data: reservas }, { data: freq }] = await Promise.all([
@@ -106,6 +119,9 @@ export async function carregarDia(data: string): Promise<ViagemDoDia[]> {
 
   return (viagens ?? []).map((v) => {
     const daViagem = res.filter((r) => r.viagem_dia_id === v.id);
+    const modelo = modeloPorId.get(v.viagem_modelo_id);
+    const volta = modelo?.volta_modelo_id ? (viagens ?? []).find((w) => w.viagem_modelo_id === modelo.volta_modelo_id) : undefined;
+    const linhasDaVolta = modelos.filter((m) => m.volta_modelo_id === v.viagem_modelo_id).map((m) => m.nome);
     const onibus: OnibusDoDia[] = linhas
       .filter((l) => l.viagem_dia_id === v.id)
       .map((l) => ({
@@ -155,7 +171,10 @@ export async function carregarDia(data: string): Promise<ViagemDoDia[]> {
     }
 
     return {
-      ...(v as Omit<ViagemDoDia, "onibus" | "reservas" | "capacidade" | "semPonto" | "semOnibus" | "embarcados" | "faltas" | "naoRetornou" | "alertas">),
+      ...(v as Omit<ViagemDoDia, "onibus" | "reservas" | "capacidade" | "semPonto" | "semOnibus" | "embarcados" | "faltas" | "naoRetornou" | "alertas" | "voltaDaLinha" | "podeAdiantar" | "linhas">),
+      voltaDaLinha: volta ? { id: volta.id, saida_em: volta.saida_em, nome: volta.nome } : null,
+      podeAdiantar: !!modelo?.pode_adiantar,
+      linhas: linhasDaVolta,
       onibus,
       reservas: daViagem.length,
       capacidade,

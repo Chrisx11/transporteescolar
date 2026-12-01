@@ -291,7 +291,7 @@ export const RELATORIOS: Relatorio[] = [
   {
     chave: "km",
     titulo: "Km rodado estimado",
-    descricao: "Cada ônibus que fez a viagem no período × km da viagem, mais o km do retorno vazio (cadastrados em Viagens modelo).",
+    descricao: "Cada ônibus que fez a viagem no período × km da viagem, mais o km do retorno vazio (cadastrados em Linhas e horários).",
     perfil: "semtransp",
     filtros: ["periodo", "cidade"],
     colunas: [

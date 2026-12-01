@@ -30,7 +30,7 @@ const TABELAS: Record<string, string> = {
   motoristas: "Motoristas",
   pontos: "Pontos",
   viagem_pontos: "Pontos das viagens",
-  viagens_modelo: "Viagens modelo",
+  viagens_modelo: "Linhas e horários",
   escala_modelo: "Escala semanal",
   parametros: "Parâmetros",
   viagens_dia: "Viagens do dia",

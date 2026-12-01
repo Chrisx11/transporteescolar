@@ -125,7 +125,7 @@ export default async function PaginaAluno({ params }: { params: Promise<{ id: st
 
           <Secao titulo="Rotas que pode reservar">
             {rotas.length === 0 ? (
-              <p className="text-sm text-amber-700">Nenhuma viagem modelo ativa. Cadastre em Transportes → Viagens modelo.</p>
+              <p className="text-sm text-amber-700">Nenhuma linha ativa. Cadastre em Transportes → Linhas e horários.</p>
             ) : (
               <RotasAluno rotas={rotas} selecionadas={(rotasAluno ?? []).map((r) => r.viagem_modelo_id)} />
             )}

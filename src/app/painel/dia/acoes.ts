@@ -66,6 +66,21 @@ export async function adicionarOnibusDia(_: Estado, fd: FormData): Promise<Estad
     const motorista = campo(fd, "motorista_id");
     let ok = await colocarOnibus(supabase, viagem, onibus, motorista, fd.get("compartilhado") === "on");
 
+    // Linha: o banco já colocou o mesmo ônibus e motorista na volta da linha.
+    const { data: vd } = await supabase.from("viagens_dia").select("data, viagem_modelo_id").eq("id", viagem).single();
+    if (vd) {
+      const { data: m } = await supabase.from("viagens_modelo").select("volta_modelo_id").eq("id", vd.viagem_modelo_id).maybeSingle();
+      const voltaId = (m as { volta_modelo_id?: string | null } | null)?.volta_modelo_id;
+      if (voltaId) {
+        const { data: w } = await supabase.from("viagens_dia").select("id, saida_em").eq("viagem_modelo_id", voltaId).eq("data", vd.data).maybeSingle();
+        if (w) {
+          const { count } = await supabase.from("viagem_dia_onibus").select("id", { count: "exact", head: true }).eq("viagem_dia_id", w.id).eq("onibus_id", onibus);
+          const hora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" }).format(new Date(w.saida_em));
+          ok += count ? ` Ele faz também a volta das ${hora}.` : ` Na volta das ${hora} ele não entrou (conflito de horário ou a volta já começou).`;
+        }
+      }
+    }
+
     // Ida e volta casadas: o mesmo ônibus e motorista também na viagem par (ex.: ida 16:30 e volta 22:00).
     const par = campo(fd, "par_viagem_id");
     if (par && par !== viagem) {
@@ -192,5 +207,18 @@ export async function moverReserva(_: Estado, fd: FormData): Promise<Estado> {
     if (error) throw error;
     atualizar();
     return { ok: "Aluno movido." };
+  });
+}
+
+/** Permissão para adiantar rota: a linha que pode adiantar a volta das 22:00 para 20:30 neste dia (uma por dia). */
+export async function marcarAdiantar(_: Estado, fd: FormData): Promise<Estado> {
+  return executar(async () => {
+    await sessaoComPerfil("semtransp");
+    const supabase = await criarClienteServidor();
+    const marcar = fd.get("marcar") === "sim";
+    const { error } = await supabase.rpc("definir_adiantar_2030", { p_viagem: campoObrigatorio(fd, "id", "id"), p_marcar: marcar });
+    if (error) throw error;
+    atualizar();
+    return { ok: marcar ? "Permissão dada. O motorista da linha foi avisado." : "Permissão retirada." };
   });
 }

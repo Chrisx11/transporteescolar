@@ -31,6 +31,7 @@ import { STATUS_VIAGEM, tempoRestante } from "@/lib/viagens";
 import { carregarDia, type ViagemDoDia } from "./dados";
 import { AlertasSemtransp } from "../alertas-semtransp";
 import { TempoReal } from "./tempo-real";
+import { CaixaAdiantar } from "./caixa-adiantar";
 import {
   adicionarOnibusDia,
   cancelarViagem,
@@ -104,8 +105,11 @@ function CartaoViagemDia({
   motoristas,
   pares = [],
   compartilhaveis = [],
+  liberada2030 = false,
 }: {
   v: ViagemDoDia;
+  /** A volta 20:30 deste dia já foi liberada (a permissão não muda mais). */
+  liberada2030?: boolean;
   onibus: Opcao[];
   motoristas: Opcao[];
   /** Viagens do sentido contrário (mesma cidade e dia) para casar ida e volta. */
@@ -146,6 +150,11 @@ function CartaoViagemDia({
             <Icone className="size-3.5" />
           </span>
           <span className="truncate font-medium text-slate-800">{v.nome}</span>
+          {v.adiantar_2030 && (
+            <span className="shrink-0 rounded-full bg-violet-100 px-2 py-0.5 text-[11px] font-semibold text-violet-800" title="Permissão para adiantar rota">
+              adianta 20:30
+            </span>
+          )}
         </span>
         <span>
           <Selo cor={status.cor}>{status.rotulo}</Selo>
@@ -232,6 +241,30 @@ function CartaoViagemDia({
               </li>
             ))}
           </ul>
+        )}
+
+        {v.sentido === "ida" && reservavel && (
+          <p className="text-xs text-slate-500">
+            {v.voltaDaLinha ? (
+              <>
+                Linha: o mesmo ônibus e motorista fazem também a <strong>volta das {HORA.format(new Date(v.voltaDaLinha.saida_em))}</strong>.
+              </>
+            ) : (
+              "Linha sem volta: o ônibus volta vazio."
+            )}
+          </p>
+        )}
+        {v.linhas.length > 0 && (
+          <p className="text-xs text-slate-500">
+            Os ônibus vêm das linhas <strong>{v.linhas.join(", ")}</strong>. Aqui, só coloque ônibus a mais.
+          </p>
+        )}
+        {v.podeAdiantar && !cancelada && (
+          <CaixaAdiantar
+            viagem={v.id}
+            marcada={v.adiantar_2030}
+            bloqueada={liberada2030 ? "A volta 20:30 deste dia já foi liberada; a permissão não muda mais." : undefined}
+          />
         )}
 
         <ul className="flex flex-col divide-y divide-slate-100 rounded-xl border border-slate-100">
@@ -322,8 +355,8 @@ function CartaoViagemDia({
               <label className="flex items-start gap-2 text-xs text-slate-700">
                 <input type="checkbox" name="compartilhado" className="mt-0.5 size-4 accent-azul-600" />
                 <span>
-                  <strong>Compartilhar ônibus</strong> com outras linhas deste horário (mesma cidade e sentido). Aceita linhas até o limite de
-                  lugares; a que não couber é recusada.
+                  <strong>Juntar linhas neste ônibus</strong> (compartilhar com outras linhas deste horário). Só junta se os alunos couberem
+                  na ida e também na volta; senão, é recusado.
                 </span>
               </label>
               {compartilhaveis.length > 0 && (
@@ -339,7 +372,7 @@ function CartaoViagemDia({
                   . Para colocar esta linha num deles, escolha o ônibus e marque “Compartilhar ônibus”.
                 </p>
               )}
-              {pares.length > 0 && (
+              {pares.length > 0 && !v.voltaDaLinha && v.linhas.length === 0 && (
                 <label className="flex flex-col gap-1 text-xs font-medium text-slate-600">
                   Usar o mesmo ônibus e motorista também na {v.sentido === "ida" ? "volta" : "ida"}:
                   <Selecao name="par_viagem_id" defaultValue="" aria-label="Viagem casada">
@@ -427,7 +460,17 @@ function CartaoViagemDia({
 /** Colunas da tabela de viagens (cabeçalho e linhas usam a mesma grade). */
 const COLUNAS = "grid grid-cols-[84px_minmax(200px,2fr)_160px_minmax(170px,1.3fr)_90px_100px_minmax(110px,1fr)_60px] items-center gap-4";
 
-function TabelaViagens({ viagens, onibus, motoristas }: { viagens: ViagemDoDia[]; onibus: Opcao[]; motoristas: Opcao[] }) {
+function TabelaViagens({
+  viagens,
+  onibus,
+  motoristas,
+  liberada2030 = false,
+}: {
+  viagens: ViagemDoDia[];
+  onibus: Opcao[];
+  motoristas: Opcao[];
+  liberada2030?: boolean;
+}) {
   return (
     <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-suave">
       <div className="min-w-[1100px]">
@@ -447,6 +490,7 @@ function TabelaViagens({ viagens, onibus, motoristas }: { viagens: ViagemDoDia[]
             v={v}
             onibus={onibus}
             motoristas={motoristas}
+            liberada2030={liberada2030}
             compartilhaveis={[
               ...new Map(
                 viagens
@@ -652,13 +696,25 @@ export default async function PainelDoDia({ searchParams }: { searchParams: Prom
               </span>
             </div>
           )}
+          {cidade === "itaperuna" && !volta2030 && daCidade.some((v) => v.podeAdiantar) && (
+            <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl bg-violet-50 px-4 py-3 text-sm text-violet-900 ring-1 ring-violet-200">
+              <span className="font-semibold">Volta 20:30:</span>
+              {daCidade.find((v) => v.adiantar_2030) ? (
+                <span>
+                  permissão para adiantar com a linha <strong>{daCidade.find((v) => v.adiantar_2030)?.nome}</strong>.
+                </span>
+              ) : (
+                <span>nenhuma linha com permissão para adiantar. Abra a linha na tabela e marque “Permissão para adiantar rota”.</span>
+              )}
+            </div>
+          )}
 
           {daCidade.length === 0 ? (
             <Vazio icone={Bus}>Nenhuma viagem de {CIDADES[cidade]} em {dataBR(data)}.</Vazio>
           ) : (
             <section className="mb-10">
               <p className="mb-3 text-sm text-slate-500">Clique numa viagem para ver detalhes e ações.</p>
-              <TabelaViagens viagens={daCidade} onibus={opcoesOnibus} motoristas={opcoesMotoristas} />
+              <TabelaViagens viagens={daCidade} onibus={opcoesOnibus} motoristas={opcoesMotoristas} liberada2030={!!volta2030} />
             </section>
           )}
         </>

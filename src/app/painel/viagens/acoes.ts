@@ -31,6 +31,9 @@ export async function salvarViagemModelo(_: Estado, fd: FormData): Promise<Estad
       km_estimado: km === null ? null : Number(km.replace(",", ".")),
       km_retorno_vazio: kmVazio === null ? 0 : Number(kmVazio.replace(",", ".")),
       ativa: fd.get("ativa") === "on",
+      // Linha: a ida guarda a volta que o mesmo ônibus faz (vazio = volta vazio).
+      volta_modelo_id: sentido === "ida" ? campo(fd, "volta_modelo_id") : null,
+      pode_adiantar: sentido === "ida" && fd.get("pode_adiantar") === "on",
     };
     if (dados.prazo_tipo === "mesmo_dia" && dados.prazo_hora && dados.prazo_hora >= dados.hora_saida) {
       throw new ErroValidacao("O prazo do mesmo dia precisa ser antes do horário de saída.");
@@ -44,8 +47,10 @@ export async function salvarViagemModelo(_: Estado, fd: FormData): Promise<Estad
     revalidatePath("/painel/viagens");
     return {
       ok: id
-        ? "Viagem atualizada, também nas viagens de hoje e dos próximos dias que ainda não aconteceram."
-        : "Viagem cadastrada. As viagens de hoje e dos próximos dias já foram criadas.",
+        ? "Salvo, também nas viagens de hoje e dos próximos dias que ainda não aconteceram."
+        : sentido === "ida"
+          ? "Linha cadastrada. As viagens de hoje e dos próximos dias já foram criadas."
+          : "Horário cadastrado. As viagens de hoje e dos próximos dias já foram criadas.",
     };
   });
 }

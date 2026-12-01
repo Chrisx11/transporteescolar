@@ -200,7 +200,7 @@ function Cadastro({ pontos, atual, emViagens }: { pontos: Ponto[]; atual?: Ponto
 // ---------------------------------------------------------------------------
 function PontosDasViagens({ modelos, pontos, naViagem, selecionada }: { modelos: Modelo[]; pontos: Ponto[]; naViagem: NaViagem[]; selecionada?: string }) {
   const atual = modelos.find((x) => x.id === selecionada) ?? modelos.find((x) => x.ativa) ?? modelos[0];
-  if (!atual) return <Vazio icone={Route}>Nenhuma viagem modelo cadastrada.</Vazio>;
+  if (!atual) return <Vazio icone={Route}>Nenhuma linha cadastrada.</Vazio>;
   const conta = (id: string, tipo: string) => naViagem.filter((x) => x.viagem_modelo_id === id && x.tipo === tipo).length;
 
   const grupos: { titulo: string; lista: Modelo[] }[] = (["campos", "itaperuna"] as const).flatMap((c) =>
