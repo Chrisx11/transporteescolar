@@ -104,28 +104,17 @@ export async function adicionarPontoViagem(_: Estado, fd: FormData): Promise<Est
   });
 }
 
-/** Sobe ou desce um ponto na lista da viagem (troca de lugar com o vizinho). */
-export async function moverPontoViagem(_: Estado, fd: FormData): Promise<Estado> {
+/** Grava a nova ordem da lista inteira (arrastar e soltar). `ids` = ids de viagem_pontos já na ordem desejada. */
+export async function reordenarPontosViagem(modelo: string, tipo: Tipo, ids: string[]): Promise<Estado> {
   return executar(async () => {
     await sessaoComPerfil("semtransp");
+    if (tipo !== "embarque" && tipo !== "desembarque") throw new ErroValidacao("Tipo inválido.");
     const supabase = await criarClienteServidor();
-    const id = campoObrigatorio(fd, "id", "id");
-    const subir = campo(fd, "direcao") === "subir";
-    const { data: atual } = await supabase.from("viagem_pontos").select("id, viagem_modelo_id, tipo").eq("id", id).single();
-    if (!atual) throw new ErroValidacao("Ponto não encontrado nesta viagem.");
-    const { data: lista } = await supabase
-      .from("viagem_pontos")
-      .select("id, ordem")
-      .eq("viagem_modelo_id", atual.viagem_modelo_id)
-      .eq("tipo", atual.tipo)
-      .order("ordem")
-      .order("id");
-    const ordem = (lista ?? []).map((x) => x.id);
-    const i = ordem.indexOf(id);
-    const j = subir ? i - 1 : i + 1;
-    if (i < 0 || j < 0 || j >= ordem.length) return { ok: "Salvo com sucesso." };
-    [ordem[i], ordem[j]] = [ordem[j], ordem[i]];
-    await renumerar(supabase, ordem, lista ?? []);
+    const { data: lista } = await supabase.from("viagem_pontos").select("id, ordem").eq("viagem_modelo_id", modelo).eq("tipo", tipo);
+    const atuais = new Set((lista ?? []).map((x) => x.id));
+    if (ids.length !== atuais.size || new Set(ids).size !== ids.length || ids.some((id) => !atuais.has(id)))
+      throw new ErroValidacao("A lista mudou enquanto você mexia. Recarregue a página e tente de novo.");
+    await renumerar(supabase, ids, lista ?? []);
     atualizar();
     return { ok: "Salvo com sucesso." };
   });

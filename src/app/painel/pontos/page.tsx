@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Copy, MapPin, Pencil, Plus, Route, Trash2, X } from "lucide-react";
+import { Copy, MapPin, Pencil, Plus, Route, Trash2 } from "lucide-react";
 import { exigirPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { AcaoRapida, BotaoEnviar, Formulario } from "@/components/formulario";
 import { BotaoLink, Campo, Cartao, cx, Entrada, LinkAcao, Selecao, Selo, Tabela, Titulo, Vazio } from "@/components/ui";
 import { CIDADES_CURTO, type Cidade } from "@/lib/rotulos";
-import { adicionarPontoViagem, copiarPontosViagem, excluirPonto, moverPontoViagem, removerPontoViagem, salvarPonto } from "./acoes";
-import { AdicionarPonto, BotaoIcone } from "./controles";
+import { adicionarPontoViagem, copiarPontosViagem, excluirPonto, salvarPonto } from "./acoes";
+import { AdicionarPonto, ListaPontosViagem } from "./controles";
 
 export const metadata: Metadata = { title: "Pontos de embarque" };
 
@@ -307,28 +307,17 @@ function ListaDaViagem({ modelo, tipo, cidade, itens, pontos }: { modelo: string
           Nenhum ponto ainda. Sem pontos, o aluno reserva sem escolher onde {tipo === "embarque" ? "embarca" : "desce"}.
         </p>
       ) : (
-        <ol className="divide-y divide-slate-100">
-          {itens.map((x, i) => {
-            const pt = porId.get(x.ponto_id);
-            return (
-              <li key={x.id} className={cx("flex items-center gap-2 py-1.5", pt && !pt.ativo && "opacity-50")}>
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold tabular-nums text-slate-600">{i + 1}</span>
-                <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800">
-                  {pt?.nome ?? "—"} {pt && !pt.ativo && <Selo>inativo</Selo>}
-                </span>
-                <BotaoIcone acao={moverPontoViagem} campos={{ id: x.id, direcao: "subir" }} titulo="Subir" desativado={i === 0}>
-                  <ArrowUp />
-                </BotaoIcone>
-                <BotaoIcone acao={moverPontoViagem} campos={{ id: x.id, direcao: "descer" }} titulo="Descer" desativado={i === itens.length - 1}>
-                  <ArrowDown />
-                </BotaoIcone>
-                <BotaoIcone acao={removerPontoViagem} campos={{ id: x.id }} titulo="Tirar desta viagem" perigo>
-                  <X />
-                </BotaoIcone>
-              </li>
-            );
-          })}
-        </ol>
+        <>
+          <p className="mb-1 text-xs text-slate-500">Arraste um ponto para mudar a ordem (ou use as setas).</p>
+          <ListaPontosViagem
+            modelo={modelo}
+            tipo={tipo}
+            itens={itens.map((x) => {
+              const pt = porId.get(x.ponto_id);
+              return { id: x.id, nome: pt?.nome ?? "—", inativo: !!pt && !pt.ativo };
+            })}
+          />
+        </>
       )}
       <AdicionarPonto acao={adicionarPontoViagem} modelo={modelo} tipo={tipo} opcoes={opcoes} />
       {opcoes.length === 0 && pontos.every((x) => x.cidade !== cidade) && (
