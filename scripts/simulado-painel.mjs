@@ -57,8 +57,8 @@ const m = (cidade, nome) => {
   if (!x) throw new Error(`Viagem modelo não encontrada: ${cidade} / ${nome}`);
   return x.id;
 };
-const pontos = ok(await s.from("pontos").select("id, cidade, linha, embarque, desembarque").eq("ativo", true), "pontos");
-const pontosDe = (cidade, linha, uso) => pontos.filter((p) => p.cidade === cidade && (!p.linha || p.linha === linha) && p[uso] !== false).map((p) => p.id);
+const naViagem = ok(await s.from("viagem_pontos").select("viagem_modelo_id, ponto_id, tipo"), "pontos das viagens");
+const pontosDe = (modelo, tipo) => naViagem.filter((p) => p.viagem_modelo_id === modelo && p.tipo === tipo).map((p) => p.ponto_id);
 
 // Perfis de aluno: [cidade, ida, volta, quantos]. Algumas idas passam da capacidade de propósito (alerta de excesso).
 const GRUPOS = [
@@ -112,7 +112,6 @@ for (let i = 0; i < criados.length; i += 10) {
       ok(await s.from("usuarios").insert({ id: c.id, cpf: c.cpf, nome: c.nome, perfil: "aluno", troca_senha_obrigatoria: true }), "usuarios");
       ok(await s.from("alunos").insert({ usuario_id: c.id, situacao: "ativo", matricula_validade: "2026-12-31" }), "alunos");
       ok(await s.from("aluno_viagens").insert([{ aluno_id: c.id, viagem_modelo_id: c.idaId }, { aluno_id: c.id, viagem_modelo_id: c.voltaId }]), "rotas");
-      const linha = c.cidade;
       for (const data of [hoje, amanha]) {
         const vIda = viagemDe(c.idaId, data);
         const vVolta = viagemDe(c.voltaId, data);
@@ -121,25 +120,22 @@ for (let i = 0; i < criados.length; i += 10) {
           reservas.push({
             aluno_id: c.id,
             viagem_dia_id: vIda,
-            ponto_id: sorteia(pontosDe("italva", linha, "embarque")) ?? null,
-            ponto_desembarque_id: sorteia(pontosDe(cidade(linha), linha, "desembarque")) ?? null,
+            ponto_id: sorteia(pontosDe(c.idaId, "embarque")) ?? null,
+            ponto_desembarque_id: sorteia(pontosDe(c.idaId, "desembarque")) ?? null,
           });
         }
         if (vVolta && randomInt(100) < 80) {
           reservas.push({
             aluno_id: c.id,
             viagem_dia_id: vVolta,
-            ponto_id: sorteia(pontosDe(cidade(linha), linha, "embarque")) ?? null,
-            ponto_desembarque_id: sorteia(pontosDe("italva", linha, "desembarque")) ?? null,
+            ponto_id: sorteia(pontosDe(c.voltaId, "embarque")) ?? null,
+            ponto_desembarque_id: sorteia(pontosDe(c.voltaId, "desembarque")) ?? null,
           });
         }
       }
       feitos++;
     }),
   );
-}
-function cidade(linha) {
-  return linha;
 }
 
 for (let i = 0; i < reservas.length; i += 200) ok(await s.from("reservas").insert(reservas.slice(i, i + 200)), "reservas");

@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import type { MinhaViagem, PontoOpcao } from "@/lib/viagens";
+import type { MinhaViagem, PontoOpcao, PontosPorViagem } from "@/lib/viagens";
 import { CartaoViagem } from "@/app/app/cartao-viagem";
 import { SecaoVoltas } from "@/app/app/secao-voltas";
 
@@ -17,12 +17,18 @@ export default function PreviaHoje() {
     ({ ...base, viagem_dia_id: id, sentido, nome, saida_em: em(saida), prazo_em: em(prazo) }) as MinhaViagem;
   const idas = [v("i1", "ida", "Ida manhã", "05:30", "19:00"), v("i2", "ida", "Ida noite", "16:30", "15:00")];
   const voltas = [v("v1", "volta", "Volta 12:00", "12:00", "10:00"), v("v2", "volta", "Volta tarde", "18:15", "15:00"), v("v3", "volta", "Volta noite", "22:00", "15:00")];
-  const pontos: PontoOpcao[] = [
-    { id: "p1", nome: "Praça Central", cidade: "italva", ordem: 1, linha: "campos" },
-    { id: "p2", nome: "Rodoviária", cidade: "italva", ordem: 2, linha: null },
-    { id: "p3", nome: "UENF", cidade: "campos", ordem: 1, linha: "campos" },
-    { id: "p4", nome: "IFF Centro", cidade: "campos", ordem: 2, linha: "campos" },
+  const italva: PontoOpcao[] = [
+    { id: "p1", nome: "Praça Central", cidade: "italva", ordem: 1 },
+    { id: "p2", nome: "Rodoviária", cidade: "italva", ordem: 2 },
   ];
+  const campos: PontoOpcao[] = [
+    { id: "p3", nome: "UENF", cidade: "campos", ordem: 1 },
+    { id: "p4", nome: "IFF Centro", cidade: "campos", ordem: 2 },
+  ];
+  const pontos: PontosPorViagem = Object.fromEntries([
+    ...idas.map((x) => [x.viagem_dia_id!, { embarque: italva, desembarque: campos }]),
+    ...voltas.map((x) => [x.viagem_dia_id!, { embarque: campos, desembarque: italva }]),
+  ]);
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 bg-slate-100 p-4">
       <CartaoViagem

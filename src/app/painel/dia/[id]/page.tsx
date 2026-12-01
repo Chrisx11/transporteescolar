@@ -42,7 +42,7 @@ export default async function AlunosDaViagem({ params }: { params: Promise<{ id:
   const supabase = await criarClienteServidor();
 
   const [{ data: v }, { data: escala }, { data: reservas }] = await Promise.all([
-    supabase.from("viagens_dia").select("id, data, nome, cidade, sentido, saida_em, status").eq("id", id).maybeSingle(),
+    supabase.from("viagens_dia").select("id, data, nome, cidade, sentido, saida_em, status, viagem_modelo_id").eq("id", id).maybeSingle(),
     supabase.from("viagem_dia_onibus").select("id, onibus(prefixo, placa, capacidade), motorista:motoristas(usuario:usuarios(nome))").eq("viagem_dia_id", id),
     supabase
       .from("reservas")
@@ -53,6 +53,10 @@ export default async function AlunosDaViagem({ params }: { params: Promise<{ id:
       .eq("status", "ativa"),
   ]);
   if (!v) notFound();
+  // Ordem dos pontos de embarque nesta viagem (aba "Pontos de cada viagem").
+  const { data: ordens } = await supabase.from("viagem_pontos").select("ponto_id, ordem").eq("viagem_modelo_id", v.viagem_modelo_id).eq("tipo", "embarque");
+  const ordemDe = new Map((ordens ?? []).map((o) => [o.ponto_id as string, o.ordem as number]));
+  const posicao = (r: Reserva) => (r.ponto_id ? (ordemDe.get(r.ponto_id) ?? 100000 + (r.ponto?.ordem ?? 0)) : 999999);
 
   const onibus: OnibusDia[] = (
     (escala ?? []) as unknown as {
@@ -71,7 +75,7 @@ export default async function AlunosDaViagem({ params }: { params: Promise<{ id:
 
   const lista = ((reservas ?? []) as unknown as Reserva[]).sort(
     (a, b) =>
-      (a.ponto?.ordem ?? 999) - (b.ponto?.ordem ?? 999) ||
+      posicao(a) - posicao(b) ||
       (a.ponto?.nome ?? "").localeCompare(b.ponto?.nome ?? "", "pt-BR") ||
       (a.aluno?.usuario?.nome ?? "").localeCompare(b.aluno?.usuario?.nome ?? "", "pt-BR"),
   );

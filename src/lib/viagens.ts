@@ -36,14 +36,12 @@ export type PontoOpcao = {
   nome: string;
   cidade: "italva" | "campos" | "itaperuna";
   ordem: number;
-  /** Linha que o ponto atende (Campos ou Itaperuna); sem linha = serve às duas. */
-  linha: "campos" | "itaperuna" | null;
-  /** Serve para embarque / desembarque (sem a informação = serve aos dois). */
-  embarque?: boolean;
-  desembarque?: boolean;
-  /** Posição na lista de desembarque (vazio = usa a ordem de embarque). */
-  ordem_desembarque?: number | null;
 };
+
+/** Pontos de uma viagem do dia (escolhidos pela SEMTRANSP), na ordem da rota. */
+export type PontosDaViagem = { embarque: PontoOpcao[]; desembarque: PontoOpcao[] };
+/** Pontos de cada viagem do dia, pelo id da viagem do dia. */
+export type PontosPorViagem = Record<string, PontosDaViagem>;
 
 export type ResultadoFrequencia = "presente" | "falta" | "nao_retornou" | "anulada" | "justificada";
 

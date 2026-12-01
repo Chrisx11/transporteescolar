@@ -20,7 +20,7 @@ import {
 import { Botao, BotaoLink, Selecao, Selo, cx } from "@/components/ui";
 import { useConfirmacao } from "@/components/confirmacao";
 import { CIDADES_CURTO } from "@/lib/rotulos";
-import { RESULTADOS, tempoRestante, type MinhaViagem, type PontoOpcao } from "@/lib/viagens";
+import { RESULTADOS, tempoRestante, type MinhaViagem, type PontoOpcao, type PontosDaViagem, type PontosPorViagem } from "@/lib/viagens";
 import { cancelarReserva, reservarIdaEVolta, reservarViagem } from "./acoes";
 
 const HORA = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
@@ -46,7 +46,9 @@ function useAgora() {
   return agora;
 }
 
-export function CartaoViagem({ v, pontos, voltas = [] }: { v: MinhaViagem; pontos: PontoOpcao[]; voltas?: MinhaViagem[] }) {
+const SEM_PONTOS: PontosDaViagem = { embarque: [], desembarque: [] };
+
+export function CartaoViagem({ v, pontos, voltas = [] }: { v: MinhaViagem; pontos: PontosPorViagem; voltas?: MinhaViagem[] }) {
   const router = useRouter();
   const agora = useAgora();
   const [pendente, iniciar] = useTransition();
@@ -162,10 +164,9 @@ export function CartaoViagem({ v, pontos, voltas = [] }: { v: MinhaViagem; ponto
           <EscolherVolta voltas={voltas} pontos={pontos} pendente={pendente} aoConfirmar={reservarComVolta} aoVoltar={() => setPontosIda(null)} />
         ) : escolhendo ? (
           <EscolherPontos
-            pontos={pontos}
+            opcoes={pontos[v.viagem_dia_id ?? ""] ?? SEM_PONTOS}
             cidadeEmbarque={cidadeEmbarque}
             cidadeDesembarque={cidadeDesembarque}
-            linha={v.cidade as "campos" | "itaperuna"}
             inicial={pontosIda ? { embarque: pontosIda.embarque ?? "", desembarque: pontosIda.desembarque ?? "" } : lembrados(v.sentido, v.cidade, v.ponto_embarque_id, v.ponto_desembarque_id)}
             rotulo={reservado ? "Salvar pontos" : escolheVolta ? "Continuar: escolher a volta" : "Confirmar reserva"}
             pendente={pendente}
@@ -307,34 +308,27 @@ function PontosEscolhidos({ v, aoTrocar }: { v: MinhaViagem; aoTrocar: () => voi
 }
 
 function EscolherPontos({
-  pontos,
+  opcoes,
   cidadeEmbarque,
   cidadeDesembarque,
-  linha,
   inicial,
   rotulo,
   pendente,
   aoConfirmar,
   aoCancelar,
 }: {
-  pontos: PontoOpcao[];
+  opcoes: PontosDaViagem;
   cidadeEmbarque: PontoOpcao["cidade"];
   cidadeDesembarque: PontoOpcao["cidade"];
-  linha: "campos" | "itaperuna";
   inicial: { embarque: string; desembarque: string };
   rotulo: string;
   pendente: boolean;
   aoConfirmar: (embarque: string | null, desembarque: string | null) => void;
   aoCancelar: () => void;
 }) {
-  // Só os pontos da linha da viagem (os sem linha definida servem às duas).
-  const daLinha = (p: PontoOpcao) => !p.linha || p.linha === linha;
-  // Cada ponto diz se serve para embarcar, para descer ou para os dois.
-  const deEmbarque = pontos.filter((p) => p.cidade === cidadeEmbarque && daLinha(p) && p.embarque !== false);
-  // A lista de "onde vai descer" segue a ordem da rota de desembarque.
-  const deDesembarque = pontos
-    .filter((p) => p.cidade === cidadeDesembarque && daLinha(p) && p.desembarque !== false)
-    .sort((a, b) => (a.ordem_desembarque ?? a.ordem) - (b.ordem_desembarque ?? b.ordem));
+  // Só os pontos que a Secretaria de Transportes escolheu para esta viagem, na ordem da rota.
+  const deEmbarque = opcoes.embarque;
+  const deDesembarque = opcoes.desembarque;
   const valido = (id: string, lista: PontoOpcao[]) => (lista.some((p) => p.id === id) ? id : "");
   const [embarque, setEmbarque] = useState(valido(inicial.embarque, deEmbarque));
   const [desembarque, setDesembarque] = useState(valido(inicial.desembarque, deDesembarque));
@@ -345,7 +339,7 @@ function EscolherPontos({
       {rotuloCampo} ({NOME_CIDADE[cidade]})
       {lista.length === 0 ? (
         <span className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-normal leading-snug text-amber-800 ring-1 ring-amber-200">
-          Os pontos de {NOME_CIDADE[cidade]} ainda não foram cadastrados pela Secretaria de Transportes. Você pode reservar assim mesmo e
+          Os pontos de {NOME_CIDADE[cidade]} desta viagem ainda não foram definidos pela Secretaria de Transportes. Você pode reservar assim mesmo e
           escolher o ponto depois, enquanto o prazo estiver aberto.
         </span>
       ) : (
@@ -386,7 +380,7 @@ function EscolherVolta({
   aoVoltar,
 }: {
   voltas: MinhaViagem[];
-  pontos: PontoOpcao[];
+  pontos: PontosPorViagem;
   pendente: boolean;
   aoConfirmar: (volta: MinhaViagem | null, embarque: string | null, desembarque: string | null) => void;
   aoVoltar: () => void;
@@ -434,10 +428,9 @@ function EscolherVolta({
       {volta ? (
         <EscolherPontos
           key={escolha}
-          pontos={pontos}
+          opcoes={pontos[volta.viagem_dia_id ?? ""] ?? SEM_PONTOS}
           cidadeEmbarque={volta.cidade}
           cidadeDesembarque="italva"
-          linha={volta.cidade as "campos" | "itaperuna"}
           inicial={lembrados("volta", volta.cidade, null, null)}
           rotulo="Confirmar ida e volta"
           pendente={pendente}

@@ -16,20 +16,17 @@ const HORA = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", h
 export async function AlertasSemtransp({ excesso = false }: { excesso?: boolean }) {
   const supabase = await criarClienteServidor();
   const hoje = hojeSP();
-  const [{ data }, dias, { data: modelos }, { data: pontos }] = await Promise.all([
+  const [{ data }, dias, { data: modelos }, { data: naViagem }] = await Promise.all([
     supabase.rpc("vencimentos_frota"),
     excesso ? Promise.all([carregarDia(hoje), carregarDia(somarDias(hoje, 1))]) : Promise.resolve([[], []]),
-    supabase.from("viagens_modelo").select("cidade").eq("ativa", true),
-    supabase.from("pontos").select("cidade, linha").eq("ativo", true),
+    supabase.from("viagens_modelo").select("id, nome, cidade, hora_saida").eq("ativa", true).eq("condicional", false).order("cidade").order("hora_saida"),
+    supabase.from("viagem_pontos").select("viagem_modelo_id, tipo"),
   ]);
-  // Linhas com viagens ativas que não têm ponto em Italva (embarque da ida) ou na cidade (desembarque da ida/embarque da volta).
-  const linhas = [...new Set((modelos ?? []).map((m) => m.cidade as "campos" | "itaperuna"))];
-  const faltaPonto = linhas.flatMap((c) => {
-    const lista = pontos ?? [];
-    const faltas: string[] = [];
-    if (!lista.some((p) => p.cidade === "italva" && (!p.linha || p.linha === c))) faltas.push(`Italva (linha de ${CIDADES_CURTO[c]})`);
-    if (!lista.some((p) => p.cidade === c)) faltas.push(CIDADES_CURTO[c]);
-    return faltas;
+  // Viagens ativas sem pontos de embarque ou de desembarque (aba "Pontos de cada viagem").
+  const tem = new Set((naViagem ?? []).map((x) => `${x.viagem_modelo_id}-${x.tipo}`));
+  const faltaPonto = (modelos ?? []).flatMap((m) => {
+    const falta = [!tem.has(`${m.id}-embarque`) && "embarque", !tem.has(`${m.id}-desembarque`) && "desembarque"].filter(Boolean);
+    return falta.length ? [{ id: m.id as string, texto: `${m.nome} ${String(m.hora_saida).slice(0, 5)} (${CIDADES_CURTO[m.cidade as "campos" | "itaperuna"]}): sem ${falta.join(" e ")}` }] : [];
   });
   const vencimentos = (data ?? []) as Vencimento[];
   const lotadas = dias
@@ -47,11 +44,19 @@ export async function AlertasSemtransp({ excesso = false }: { excesso?: boolean 
           <p className="mb-1 flex items-center gap-2 font-semibold text-red-800">
             <MapPin className="size-5" /> Faltam pontos de embarque e desembarque
           </p>
-          <p className="text-sm text-red-900">
-            Sem pontos cadastrados em <strong>{faltaPonto.join(", ")}</strong>, os alunos não conseguem escolher onde embarcam ou descem ao reservar.
-          </p>
-          <Link href="/painel/pontos" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-red-800 hover:underline">
-            Cadastrar pontos <ArrowRight className="size-3.5" />
+          <p className="text-sm text-red-900">Nestas viagens os alunos não conseguem escolher onde embarcam ou descem ao reservar:</p>
+          <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm text-red-900">
+            {faltaPonto.slice(0, 8).map((x) => (
+              <li key={x.id}>
+                <Link href={`/painel/pontos?aba=viagens&viagem=${x.id}`} className="hover:underline">
+                  {x.texto}
+                </Link>
+              </li>
+            ))}
+            {faltaPonto.length > 8 && <li>e mais {faltaPonto.length - 8}</li>}
+          </ul>
+          <Link href="/painel/pontos?aba=viagens" className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-red-800 hover:underline">
+            Escolher os pontos das viagens <ArrowRight className="size-3.5" />
           </Link>
         </section>
       )}

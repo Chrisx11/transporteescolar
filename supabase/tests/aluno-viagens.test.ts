@@ -86,7 +86,14 @@ describe("rotas liberadas", () => {
     const rodo = await ponto("Rodoviária", "italva");
     const uenfP = await ponto("Portão UENF", "campos");
     const v = await viagemDia(ids.voltaNoiteCampos, "2026-10-26");
-    // Volta: embarque em Campos, desembarque em Italva. Ponto de Italva no embarque é recusado.
+    // Pontos desta viagem: embarque no Portão UENF; desembarque na Praça e na Rodoviária.
+    await como(db, SEMTRANSP, "insert into viagem_pontos (viagem_modelo_id, ponto_id, tipo, ordem) values ($1, $2, 'embarque', 1), ($1, $3, 'desembarque', 1), ($1, $4, 'desembarque', 2)", [
+      ids.voltaNoiteCampos,
+      uenfP,
+      praca,
+      rodo,
+    ]);
+    // Ponto que não é de embarque desta viagem é recusado.
     expect(await falhaComo(db, ALUNO, "select reservar($1, $2, $3)", [v, praca, rodo])).toMatch(/embarque em Campos/);
     await como(db, ALUNO, "select reservar($1, $2, $3)", [v, uenfP, praca]);
     await como(db, ALUNO, "select reservar($1, null, $2)", [v, rodo]); // troca só o desembarque
@@ -99,16 +106,10 @@ describe("rotas liberadas", () => {
     expect(r[0]).toEqual({ ponto_nome: "Portão UENF", ponto_desembarque_nome: "Rodoviária" });
   });
 
-  it("ponto de Italva da linha de Itaperuna não serve para a viagem de Campos", async () => {
-    const p = (await db.query<{ id: string }>(
-      "insert into pontos (nome, cidade, linha, ordem) values ('Trevo (Itaperuna)', 'italva', 'itaperuna', 2) returning id",
-    )).rows[0].id;
+  it("ponto que não está na viagem não serve", async () => {
+    const p = (await db.query<{ id: string }>("insert into pontos (nome, cidade, ordem) values ('Trevo', 'italva', 2) returning id")).rows[0].id;
     const v = await viagemDia(ids.voltaNoiteCampos, "2026-10-26");
-    expect(await falhaComo(db, ALUNO, "select reservar($1, null, $2)", [v, p])).toMatch(/desembarque em Italva desta linha/);
-    // Linha diferente da cidade num ponto de Campos é recusada no cadastro.
-    expect(
-      await falhaComo(db, SEMTRANSP, "insert into pontos (nome, cidade, linha, ordem) values ('X', 'campos', 'itaperuna', 1)"),
-    ).toMatch(/pontos_linha_valida/);
+    expect(await falhaComo(db, ALUNO, "select reservar($1, null, $2)", [v, p])).toMatch(/desembarque em Italva desta viagem/);
   });
 
   it("SEMTRANSP move todos de um ponto para outro ônibus", async () => {

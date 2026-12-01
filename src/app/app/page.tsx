@@ -5,7 +5,7 @@ import { exigirPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { Aviso, Vazio, cx } from "@/components/ui";
 import { DIAS_SEMANA, dataBR, diaSemanaIso, hojeSP, somarDias } from "@/lib/tempo";
-import type { MinhaViagem, PontoOpcao } from "@/lib/viagens";
+import type { MinhaViagem, PontoOpcao, PontosPorViagem } from "@/lib/viagens";
 import { CartaoViagem } from "./cartao-viagem";
 import { SecaoVoltas } from "./secao-voltas";
 import { ConviteInstalar } from "@/components/menu-app";
@@ -24,17 +24,12 @@ export default async function HojeAluno({ searchParams }: { searchParams: Promis
   const hoje = hojeSP();
   const amanha = somarDias(hoje, 1);
 
-  const [{ data: aluno }, { data: deHoje }, { data: deAmanha }, pontosR, { data: volta2030 }] = await Promise.all([
+  const [{ data: aluno }, { data: deHoje }, { data: deAmanha }, { data: volta2030 }] = await Promise.all([
     supabase.from("alunos").select("situacao, matricula_validade").eq("usuario_id", sessao.id).maybeSingle(),
     supabase.rpc("minhas_viagens", { p_data: hoje }),
     supabase.rpc("minhas_viagens", { p_data: amanha }),
-    supabase.from("pontos").select("id, nome, cidade, ordem, linha, embarque, desembarque, ordem_desembarque").eq("ativo", true).order("ordem").order("nome"),
     supabase.rpc("minha_volta_2030"),
   ]);
-  // Banco ainda sem as colunas embarque/desembarque: busca sem elas (todos servem para os dois).
-  const pontos = pontosR.error
-    ? (await supabase.from("pontos").select("id, nome, cidade, ordem, linha").eq("ativo", true).order("ordem").order("nome")).data
-    : pontosR.data;
 
   const listaAmanha = (deAmanha ?? []) as MinhaViagem[];
   // A aba "Amanhã" aparece quando alguma viagem de amanhã já abriu (ou já tem reserva).
@@ -42,6 +37,13 @@ export default async function HojeAluno({ searchParams }: { searchParams: Promis
   const aba = (await searchParams).dia === "amanha" && amanhaAberto ? "amanha" : "hoje";
   const data = aba === "hoje" ? hoje : amanha;
   const lista = aba === "hoje" ? ((deHoje ?? []) as MinhaViagem[]) : listaAmanha;
+  // Pontos de embarque e desembarque de cada viagem do dia (escolhidos pela SEMTRANSP, na ordem da rota).
+  const idsViagens = lista.map((v) => v.viagem_dia_id).filter((x): x is string => !!x);
+  const { data: pts } = idsViagens.length ? await supabase.rpc("pontos_das_viagens", { p_viagens: idsViagens }) : { data: [] };
+  const pontos: PontosPorViagem = {};
+  for (const p of (pts ?? []) as { viagem_dia_id: string; tipo: "embarque" | "desembarque"; ponto_id: string; nome: string; cidade: PontoOpcao["cidade"]; ordem: number }[]) {
+    (pontos[p.viagem_dia_id] ??= { embarque: [], desembarque: [] })[p.tipo].push({ id: p.ponto_id, nome: p.nome, cidade: p.cidade, ordem: p.ordem });
+  }
   const vencida = aluno?.matricula_validade && aluno.matricula_validade < hoje;
 
   return (
@@ -97,7 +99,7 @@ export default async function HojeAluno({ searchParams }: { searchParams: Promis
       ) : lista.every((v) => v.motivo === "sem_operacao") ? (
         <Vazio icone={CalendarX2}>Não há transporte em {dataBR(data)} (feriado ou recesso).</Vazio>
       ) : (
-        <ListaDoDia lista={lista} data={data} pontos={(pontos ?? []) as PontoOpcao[]} />
+        <ListaDoDia lista={lista} data={data} pontos={pontos} />
       )}
     </div>
   );
@@ -109,7 +111,7 @@ export default async function HojeAluno({ searchParams }: { searchParams: Promis
  * quando já há ida reservada (idem volta), volta antes da ida e ida depois da volta.
  * As voltas não reservadas ficam recolhidas.
  */
-function ListaDoDia({ lista, data, pontos }: { lista: MinhaViagem[]; data: string; pontos: PontoOpcao[] }) {
+function ListaDoDia({ lista, data, pontos }: { lista: MinhaViagem[]; data: string; pontos: PontosPorViagem }) {
   const chave = (v: MinhaViagem) => `${data}-${v.viagem_dia_id ?? v.cidade + v.nome}`;
   const hora = (v: MinhaViagem) => new Date(v.saida_em).getTime();
   const idaReservada = lista.find((v) => v.sentido === "ida" && v.reserva_id);
