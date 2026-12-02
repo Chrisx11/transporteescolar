@@ -7,7 +7,7 @@ import { CheckCircle2, ClipboardCheck, IdCard, Loader2, Send } from "lucide-reac
 import { Aviso, Botao, Campo, Entrada } from "@/components/ui";
 import { criarClienteNavegador } from "@/lib/supabase/client";
 import { mascaraCpf } from "@/lib/mascaras";
-import { Anexo, ItemDocumento, Secao } from "../../cadastro/form-cadastro";
+import { Anexo, ItemDocumento, mostrarDocumento, NOME_DOCUMENTO, Secao } from "../../cadastro/form-cadastro";
 import type { Campo as CampoArquivo } from "../../cadastro/acoes";
 import { concluirComplemento, iniciarEnvioCodigo } from "../acoes";
 
@@ -33,8 +33,16 @@ export function FormCompletar({ codigo, pedido }: { codigo: string; pedido: Pedi
 
   // Fotos são reduzidas no próprio celular antes de enviar (evita o limite de tamanho).
   const [preparando, setPreparando] = useState(0);
+  // Problema em cada documento: aparece no próprio documento e no aviso perto do botão.
+  const [errosDoc, setErrosDoc] = useState<Partial<Record<CampoArquivo, string>>>({});
+  function falhaDoc(campo: CampoArquivo, msg: string) {
+    setErrosDoc((x) => ({ ...x, [campo]: msg }));
+    setErro(`${NOME_DOCUMENTO[campo]}: ${msg}`);
+    mostrarDocumento(campo);
+  }
   async function escolher(campo: CampoArquivo, original: File | undefined) {
     setErro(null);
+    setErrosDoc((x) => ({ ...x, [campo]: undefined }));
     if (!original) {
       setArquivos((a) => ({ ...a, [campo]: undefined }));
       return;
@@ -42,13 +50,14 @@ export function FormCompletar({ codigo, pedido }: { codigo: string; pedido: Pedi
     setPreparando((n) => n + 1);
     const f = await prepararArquivo(original);
     setPreparando((n) => n - 1);
-    if (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(f.type)) {
-      setErro(`O arquivo "${original.name}" não é aceito. Envie uma foto (JPG ou PNG) ou um PDF.`);
-      return;
+    const pdf = f.type === "application/pdf";
+    if (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(f.type) || (campo === "foto" && pdf)) {
+      setArquivos((a) => ({ ...a, [campo]: undefined }));
+      return falhaDoc(campo, campo === "foto" ? `"${original.name}" não é uma foto. Escolha uma foto (JPG ou PNG).` : `"${original.name}" não é aceito. Envie uma foto (JPG ou PNG) ou um PDF.`);
     }
     if (f.size > MAX_MB * 1024 * 1024) {
-      setErro(`O PDF "${f.name}" passa de ${MAX_MB} MB. Envie uma foto do documento no lugar do PDF.`);
-      return;
+      setArquivos((a) => ({ ...a, [campo]: undefined }));
+      return falhaDoc(campo, `o PDF "${f.name}" passa de ${MAX_MB} MB. Envie uma foto do documento no lugar do PDF.`);
     }
     setArquivos((a) => ({ ...a, [campo]: f }));
   }
@@ -56,20 +65,31 @@ export function FormCompletar({ codigo, pedido }: { codigo: string; pedido: Pedi
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErro(null);
-    if (!arquivos.cpf) return setErro("Anexe a foto ou o PDF do CPF.");
-    if (!arquivos.comprovante) return setErro("Anexe o comprovante de matrícula.");
-    if (!arquivos.residencia) return setErro("Anexe o comprovante de residência.");
+    if (!arquivos.cpf) return falhaDoc("cpf", "falta anexar a foto ou o PDF do documento (ao lado do número do CPF).");
+    if (!arquivos.comprovante) return falhaDoc("comprovante", "falta anexar.");
+    if (!arquivos.residencia) return falhaDoc("residencia", "falta anexar.");
     const fd = new FormData(e.currentTarget);
     setEtapa("enviando");
     try {
       const lista = (Object.entries(arquivos) as [CampoArquivo, File][]).filter(([, f]) => f);
       const prep = await iniciarEnvioCodigo(codigo, lista.map(([campo, f]) => ({ campo, tipo: f.type, tamanho: f.size })));
-      if (!prep.ok) throw new Error(prep.erro);
+      if (!prep.ok) {
+        if (prep.campo) {
+          falhaDoc(prep.campo, prep.erro);
+          setEtapa("preenchendo");
+          return;
+        }
+        throw new Error(prep.erro);
+      }
       const supabase = criarClienteNavegador();
       for (const env of prep.envios) {
         const f = arquivos[env.campo]!;
         const { error } = await supabase.storage.from("documentos").uploadToSignedUrl(env.path, env.token, f, { contentType: f.type, upsert: true });
-        if (error) throw new Error("Não foi possível enviar um dos arquivos. Verifique a internet e tente de novo.");
+        if (error) {
+          falhaDoc(env.campo, "não foi enviado. Verifique a internet e tente de novo (se continuar, tire outra foto do documento).");
+          setEtapa("preenchendo");
+          return;
+        }
       }
       const fim = await concluirComplemento(codigo, {
         cpf,
@@ -138,7 +158,7 @@ export function FormCompletar({ codigo, pedido }: { codigo: string; pedido: Pedi
               <IdCard className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
               <Entrada inputMode="numeric" placeholder="000.000.000-00" value={cpf} onChange={(e) => setCpf(mascaraCpf(e.target.value))} className="pl-10" required />
             </div>
-            <Anexo campo="cpf" arquivo={arquivos.cpf} aoEscolher={escolher} rotulo="Anexar CPF" aceita="image/*,application/pdf" />
+            <Anexo campo="cpf" arquivo={arquivos.cpf} aoEscolher={escolher} rotulo="Anexar CPF" aceita="image/*,application/pdf" erro={errosDoc.cpf} textoErro />
           </div>
         </Campo>
         <Campo rotulo="Data de nascimento">
@@ -155,18 +175,19 @@ export function FormCompletar({ codigo, pedido }: { codigo: string; pedido: Pedi
       </Secao>
 
       <Secao titulo="Documentos">
-        <ItemDocumento titulo="Comprovante de matrícula 2026" texto="Declaração ou comprovante de matrícula da sua instituição (PDF ou foto)." obrigatorio>
-          <Anexo campo="comprovante" arquivo={arquivos.comprovante} aoEscolher={escolher} rotulo="Anexar comprovante" aceita="image/*,application/pdf" />
+        <ItemDocumento titulo="Comprovante de matrícula 2026" texto="Declaração ou comprovante de matrícula da sua instituição (PDF ou foto)." obrigatorio erro={errosDoc.comprovante}>
+          <Anexo campo="comprovante" arquivo={arquivos.comprovante} aoEscolher={escolher} rotulo="Anexar comprovante" aceita="image/*,application/pdf" erro={errosDoc.comprovante} />
         </ItemDocumento>
         <ItemDocumento
           titulo="Comprovante de residência"
           texto="Conta de luz, água, telefone ou internet recente, no seu nome ou de alguém da família (PDF ou foto)."
           obrigatorio
+          erro={errosDoc.residencia}
         >
-          <Anexo campo="residencia" arquivo={arquivos.residencia} aoEscolher={escolher} rotulo="Anexar comprovante" aceita="image/*,application/pdf" />
+          <Anexo campo="residencia" arquivo={arquivos.residencia} aoEscolher={escolher} rotulo="Anexar comprovante" aceita="image/*,application/pdf" erro={errosDoc.residencia} />
         </ItemDocumento>
-        <ItemDocumento titulo="Foto do rosto" texto="Foto recente, de frente (ajuda o motorista a conferir o embarque).">
-          <Anexo campo="foto" arquivo={arquivos.foto} aoEscolher={escolher} rotulo="Anexar foto" aceita="image/*" />
+        <ItemDocumento titulo="Foto do rosto" texto="Foto recente, de frente (ajuda o motorista a conferir o embarque)." erro={errosDoc.foto}>
+          <Anexo campo="foto" arquivo={arquivos.foto} aoEscolher={escolher} rotulo="Anexar foto" aceita="image/*" erro={errosDoc.foto} />
         </ItemDocumento>
         <p className="text-xs text-slate-500">Foto ou PDF. Fotos grandes são reduzidas automaticamente; PDF até {MAX_MB} MB.</p>
       </Secao>

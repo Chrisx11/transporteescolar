@@ -35,8 +35,16 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
 
   // Fotos são reduzidas no próprio celular antes de enviar (evita o limite de tamanho).
   const [preparando, setPreparando] = useState(0);
+  // Problema em cada documento: aparece no próprio documento e no aviso perto do botão.
+  const [errosDoc, setErrosDoc] = useState<Partial<Record<CampoArquivo, string>>>({});
+  function falhaDoc(campo: CampoArquivo, msg: string) {
+    setErrosDoc((x) => ({ ...x, [campo]: msg }));
+    setErro(`${NOME_DOCUMENTO[campo]}: ${msg}`);
+    mostrarDocumento(campo);
+  }
   async function escolher(campo: CampoArquivo, original: File | undefined) {
     setErro(null);
+    setErrosDoc((x) => ({ ...x, [campo]: undefined }));
     if (!original) {
       setArquivos((a) => ({ ...a, [campo]: undefined }));
       return;
@@ -44,13 +52,14 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
     setPreparando((n) => n + 1);
     const f = await prepararArquivo(original);
     setPreparando((n) => n - 1);
-    if (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(f.type)) {
-      setErro(`O arquivo "${original.name}" não é aceito. Envie uma foto (JPG ou PNG) ou um PDF.`);
-      return;
+    const pdf = f.type === "application/pdf";
+    if (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(f.type) || (campo === "foto" && pdf)) {
+      setArquivos((a) => ({ ...a, [campo]: undefined }));
+      return falhaDoc(campo, campo === "foto" ? `"${original.name}" não é uma foto. Escolha uma foto (JPG ou PNG).` : `"${original.name}" não é aceito. Envie uma foto (JPG ou PNG) ou um PDF.`);
     }
     if (f.size > MAX_MB * 1024 * 1024) {
-      setErro(`O PDF "${f.name}" passa de ${MAX_MB} MB. Envie uma foto do documento no lugar do PDF.`);
-      return;
+      setArquivos((a) => ({ ...a, [campo]: undefined }));
+      return falhaDoc(campo, `o PDF "${f.name}" passa de ${MAX_MB} MB. Envie uma foto do documento no lugar do PDF.`);
     }
     setArquivos((a) => ({ ...a, [campo]: f }));
   }
@@ -58,9 +67,9 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
   async function enviar(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setErro(null);
-    if (!arquivos.cpf) return setErro("Anexe a foto ou o PDF do CPF.");
-    if (!arquivos.comprovante) return setErro("Anexe o comprovante da instituição (declaração ou comprovante de matrícula).");
-    if (!arquivos.residencia) return setErro("Anexe o comprovante de residência.");
+    if (!arquivos.cpf) return falhaDoc("cpf", "falta anexar a foto ou o PDF do documento (ao lado do número do CPF).");
+    if (!arquivos.comprovante) return falhaDoc("comprovante", "falta anexar.");
+    if (!arquivos.residencia) return falhaDoc("residencia", "falta anexar.");
     const fd = new FormData(e.currentTarget);
     const dados: DadosCadastro = {
       nome: String(fd.get("nome") ?? ""),
@@ -83,12 +92,23 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
     try {
       const lista = (Object.entries(arquivos) as [CampoArquivo, File][]).filter(([, f]) => f);
       const prep = await iniciarEnvio(lista.map(([campo, f]) => ({ campo, tipo: f.type, tamanho: f.size })));
-      if (!prep.ok) throw new Error(prep.erro);
+      if (!prep.ok) {
+        if (prep.campo) {
+          falhaDoc(prep.campo, prep.erro);
+          setEtapa("preenchendo");
+          return;
+        }
+        throw new Error(prep.erro);
+      }
       const supabase = criarClienteNavegador();
       for (const env of prep.envios) {
         const f = arquivos[env.campo]!;
         const { error } = await supabase.storage.from("documentos").uploadToSignedUrl(env.path, env.token, f, { contentType: f.type });
-        if (error) throw new Error("Não foi possível enviar um dos arquivos. Verifique a internet e tente de novo.");
+        if (error) {
+          falhaDoc(env.campo, "não foi enviado. Verifique a internet e tente de novo (se continuar, tire outra foto do documento).");
+          setEtapa("preenchendo");
+          return;
+        }
       }
       const fim = await concluirCadastro(prep.id, dados);
       if (!fim.ok) throw new Error(fim.erro);
@@ -148,7 +168,7 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
                 required
               />
             </div>
-            <Anexo campo="cpf" arquivo={arquivos.cpf} aoEscolher={escolher} rotulo="Anexar CPF" aceita="image/*,application/pdf" />
+            <Anexo campo="cpf" arquivo={arquivos.cpf} aoEscolher={escolher} rotulo="Anexar CPF" aceita="image/*,application/pdf" erro={errosDoc.cpf} textoErro />
           </div>
         </Campo>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -239,18 +259,20 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
           titulo="Comprovante da instituição"
           texto="Declaração ou comprovante de matrícula do semestre atual (PDF ou foto)."
           obrigatorio
+          erro={errosDoc.comprovante}
         >
-          <Anexo campo="comprovante" arquivo={arquivos.comprovante} aoEscolher={escolher} rotulo="Anexar comprovante" aceita="image/*,application/pdf" />
+          <Anexo campo="comprovante" arquivo={arquivos.comprovante} aoEscolher={escolher} rotulo="Anexar comprovante" aceita="image/*,application/pdf" erro={errosDoc.comprovante} />
         </ItemDocumento>
         <ItemDocumento
           titulo="Comprovante de residência"
           texto="Conta de luz, água, telefone ou internet recente, no seu nome ou de alguém da família (PDF ou foto)."
           obrigatorio
+          erro={errosDoc.residencia}
         >
-          <Anexo campo="residencia" arquivo={arquivos.residencia} aoEscolher={escolher} rotulo="Anexar comprovante" aceita="image/*,application/pdf" />
+          <Anexo campo="residencia" arquivo={arquivos.residencia} aoEscolher={escolher} rotulo="Anexar comprovante" aceita="image/*,application/pdf" erro={errosDoc.residencia} />
         </ItemDocumento>
-        <ItemDocumento titulo="Foto do rosto" texto="Foto recente, de frente (ajuda o motorista a conferir o embarque).">
-          <Anexo campo="foto" arquivo={arquivos.foto} aoEscolher={escolher} rotulo="Anexar foto" aceita="image/*" />
+        <ItemDocumento titulo="Foto do rosto" texto="Foto recente, de frente (ajuda o motorista a conferir o embarque)." erro={errosDoc.foto}>
+          <Anexo campo="foto" arquivo={arquivos.foto} aoEscolher={escolher} rotulo="Anexar foto" aceita="image/*" erro={errosDoc.foto} />
         </ItemDocumento>
         <p className="text-xs text-slate-500">Foto ou PDF. Fotos grandes são reduzidas automaticamente; PDF até {MAX_MB} MB.</p>
       </Secao>
@@ -283,9 +305,35 @@ export function Secao({ titulo, children }: { titulo: string; children: React.Re
   );
 }
 
-export function ItemDocumento({ titulo, texto, obrigatorio, children }: { titulo: string; texto: string; obrigatorio?: boolean; children: React.ReactNode }) {
+/** Nome de cada documento, para as mensagens dizerem onde está o problema. */
+export const NOME_DOCUMENTO: Record<CampoArquivo, string> = {
+  cpf: "Documento do CPF",
+  comprovante: "Comprovante de matrícula",
+  residencia: "Comprovante de residência",
+  foto: "Foto do rosto",
+};
+
+/** Marca o documento com problema e rola a tela até ele. */
+export function mostrarDocumento(campo: CampoArquivo) {
+  document.getElementById(`anexo-${campo}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+export function ItemDocumento({
+  titulo,
+  texto,
+  obrigatorio,
+  erro,
+  children,
+}: {
+  titulo: string;
+  texto: string;
+  obrigatorio?: boolean;
+  erro?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center">
+    <div className={cx("rounded-xl border bg-white p-3", erro ? "border-red-300 bg-red-50/60 ring-1 ring-red-200" : "border-slate-200")}>
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold text-slate-800">
           {titulo} {obrigatorio ? <span className="text-red-600">*</span> : <span className="font-normal text-slate-400">(opcional)</span>}
@@ -293,6 +341,8 @@ export function ItemDocumento({ titulo, texto, obrigatorio, children }: { titulo
         <p className="text-xs text-slate-500">{texto}</p>
       </div>
       {children}
+    </div>
+    {erro && <p className="mt-2 text-xs font-semibold text-red-700">{erro}</p>}
     </div>
   );
 }
@@ -303,16 +353,22 @@ export function Anexo({
   aoEscolher,
   rotulo,
   aceita,
+  erro,
+  textoErro,
 }: {
   campo: CampoArquivo;
   arquivo?: File;
   aoEscolher: (campo: CampoArquivo, f: File | undefined) => void;
   rotulo: string;
   aceita: string;
+  /** Problema neste arquivo: o botão fica vermelho (o texto aparece no ItemDocumento, ou aqui com textoErro). */
+  erro?: string;
+  textoErro?: boolean;
 }) {
   const entrada = useRef<HTMLInputElement>(null);
   return (
-    <div className="flex shrink-0 items-center gap-1">
+    <div id={`anexo-${campo}`} className="flex shrink-0 scroll-mt-24 flex-col items-stretch gap-1 sm:items-end">
+    <div className="flex items-center gap-1">
       <input
         ref={entrada}
         type="file"
@@ -328,7 +384,11 @@ export function Anexo({
         onClick={() => entrada.current?.click()}
         className={cx(
           "flex h-11 max-w-56 items-center gap-2 rounded-xl px-3 text-sm font-semibold ring-1 ring-inset transition-colors",
-          arquivo ? "bg-emerald-50 text-emerald-800 ring-emerald-200" : "bg-white text-azul-700 ring-azul-200 hover:bg-azul-50",
+          erro
+            ? "bg-white text-red-700 ring-2 ring-red-400 hover:bg-red-50"
+            : arquivo
+              ? "bg-emerald-50 text-emerald-800 ring-emerald-200"
+              : "bg-white text-azul-700 ring-azul-200 hover:bg-azul-50",
         )}
         title={arquivo?.name}
       >
@@ -345,6 +405,8 @@ export function Anexo({
           <X className="size-4" />
         </button>
       )}
+    </div>
+    {erro && textoErro && <p className="max-w-64 text-xs font-semibold text-red-700 sm:text-right">{erro}</p>}
     </div>
   );
 }

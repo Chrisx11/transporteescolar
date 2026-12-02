@@ -14,7 +14,7 @@ import { nomePadrao, telefonePadrao } from "@/lib/formatos";
 
 export type Campo = "cpf" | "comprovante" | "residencia" | "foto";
 export type Envio = { campo: Campo; path: string; token: string };
-type Resposta<T> = ({ ok: true } & T) | { ok: false; erro: string };
+type Resposta<T> = ({ ok: true } & T) | { ok: false; erro: string; campo?: Campo };
 
 const TIPOS: Record<string, string> = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const MAX_MB = 10;
@@ -43,9 +43,9 @@ export async function iniciarEnvio(
       if (!["cpf", "comprovante", "residencia", "foto"].includes(a.campo)) return { ok: false, erro: "Arquivo inválido." };
       const ext = TIPOS[a.tipo];
       if (!ext || (a.campo === "foto" && ext === "pdf")) {
-        return { ok: false, erro: a.campo === "foto" ? "A foto precisa ser JPG, PNG ou WEBP." : "Envie PDF ou foto (JPG, PNG ou WEBP)." };
+        return { ok: false, campo: a.campo, erro: a.campo === "foto" ? "a foto precisa ser JPG, PNG ou WEBP." : "envie PDF ou foto (JPG, PNG ou WEBP)." };
       }
-      if (a.tamanho > MAX_MB * 1024 * 1024) return { ok: false, erro: `Cada arquivo pode ter até ${MAX_MB} MB.` };
+      if (a.tamanho > MAX_MB * 1024 * 1024) return { ok: false, campo: a.campo, erro: `o arquivo passa de ${MAX_MB} MB. Envie uma foto do documento.` };
       const path = `${PASTA}/${id}/${a.campo}.${ext}`;
       const { data, error } = await admin.storage.from("documentos").createSignedUploadUrl(path);
       if (error || !data) return { ok: false, erro: "Não foi possível preparar o envio. Tente de novo." };
