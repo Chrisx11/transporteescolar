@@ -68,6 +68,13 @@ export async function salvarAluno(_: Estado, fd: FormData): Promise<Estado> {
         situacao,
         motivo_devolucao: situacao === "ativo" ? null : campo(fd, "motivo_devolucao"),
         matricula_validade: validade,
+        // Dias com transporte: nenhum marcado = todos os dias.
+        ...(fd.has("dias_enviados")
+          ? (() => {
+              const dias = [...new Set(fd.getAll("dias_semana").map(Number).filter((d) => d >= 1 && d <= 7))].sort();
+              return { dias_semana: dias.length ? dias : null };
+            })()
+          : {}),
       })
       .eq("usuario_id", id);
     if (e1) throw e1;

@@ -7,6 +7,7 @@ import { criarClienteServidor } from "@/lib/supabase/server";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { campo, campoObrigatorio, ErroValidacao, executar, type Estado } from "@/lib/acoes";
 import { criarUsuario } from "@/lib/usuarios";
+import { diasDoTexto } from "@/lib/dias";
 import { DIAS_VALIDADE_LINK, linkCompletar, novoCodigo, urlDoSite } from "@/lib/codigo-link";
 import { emailCadastroAprovado, emailCadastroRecusado, emailCompletarPedido, emailConfigurado, enviarEmails, loteDeEnvio, type Email } from "@/lib/email";
 
@@ -85,6 +86,8 @@ export async function aprovarPreCadastro(_: Estado, fd: FormData): Promise<Estad
         comprovante_path: comprovante,
         residencia_path: residencia,
         foto_path: foto,
+        // Dias com transporte escritos no pedido (planilha ou cadastro); sem dias = todos.
+        dias_semana: diasDoTexto(p.dias),
       });
       if (e1) throw e1;
     } catch (e) {

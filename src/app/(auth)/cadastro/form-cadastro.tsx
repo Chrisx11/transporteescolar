@@ -1,5 +1,6 @@
 "use client";
 
+import { DIAS_CURTOS } from "@/lib/dias";
 import { prepararArquivo } from "@/lib/reduzir-imagem";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -28,6 +29,7 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
   const [instituicao, setInstituicao] = useState("");
   const [arquivos, setArquivos] = useState<Partial<Record<CampoArquivo, File>>>({});
   const [erro, setErro] = useState<string | null>(null);
+  const [erroDias, setErroDias] = useState(false);
   const [etapa, setEtapa] = useState<"preenchendo" | "enviando" | "pronto">("preenchendo");
   const form = useRef<HTMLFormElement>(null);
 
@@ -71,6 +73,12 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
     if (!arquivos.comprovante) return falhaDoc("comprovante", "falta anexar.");
     if (!arquivos.residencia) return falhaDoc("residencia", "falta anexar.");
     const fd = new FormData(e.currentTarget);
+    if (fd.getAll("dias").length === 0) {
+      setErroDias(true);
+      setErro("Dias em que vai usar o transporte: marque pelo menos um dia.");
+      document.getElementById("campo-dias")?.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
     const dados: DadosCadastro = {
       nome: String(fd.get("nome") ?? ""),
       cpf,
@@ -85,6 +93,7 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
       curso: String(fd.get("curso") ?? ""),
       periodo: String(fd.get("periodo") ?? ""),
       turno: String(fd.get("turno") ?? ""),
+      dias: fd.getAll("dias").map(Number),
       aceite: fd.get("aceite") === "on",
     };
 
@@ -252,6 +261,23 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
             </Selecao>
           </Campo>
         </div>
+        <fieldset id="campo-dias" className="flex scroll-mt-24 flex-col gap-2">
+          <legend className="mb-2 text-sm font-medium text-slate-700">
+            Dias em que vai usar o transporte <span className="text-red-600">*</span>
+          </legend>
+          <div className="flex flex-wrap gap-2">
+            {DIAS_CURTOS.slice(0, 6).map((d, i) => (
+              <label
+                key={d}
+                className="flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 has-[:checked]:bg-azul-600 has-[:checked]:text-white has-[:checked]:ring-azul-600"
+              >
+                <input type="checkbox" name="dias" value={i + 1} className="size-4 accent-white" onChange={() => setErroDias(false)} />
+                {d}
+              </label>
+            ))}
+          </div>
+          {erroDias && <p className="text-xs font-semibold text-red-700">Marque pelo menos um dia.</p>}
+        </fieldset>
       </Secao>
 
       <Secao titulo="Documentos">

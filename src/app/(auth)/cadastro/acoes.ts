@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { cpfAceito, limparCpf } from "@/lib/cpf";
 import { nomePadrao, telefonePadrao } from "@/lib/formatos";
+import { textoDosDias } from "@/lib/dias";
 
 /**
  * Pré-cadastro público (sem login). Os arquivos vão direto do celular para o
@@ -71,6 +72,8 @@ export type DadosCadastro = {
   curso: string;
   periodo: string;
   turno: string;
+  /** Dias em que vai usar o transporte (1 = segunda … 6 = sábado). */
+  dias: number[];
   aceite: boolean;
 };
 
@@ -88,6 +91,8 @@ export async function concluirCadastro(id: string, d: DadosCadastro): Promise<Re
     if (!texto(d.instituicao_id) && !texto(d.instituicao_outra)) return { ok: false, erro: "Escolha ou escreva a instituição." };
     if (!texto(d.curso)) return { ok: false, erro: "Informe o curso." };
     if (!["manha", "tarde", "noite", "integral"].includes(d.turno)) return { ok: false, erro: "Escolha o turno." };
+    const dias = textoDosDias((d.dias ?? []).map(Number));
+    if (!dias) return { ok: false, erro: "Marque os dias em que vai usar o transporte." };
     if (!d.aceite) return { ok: false, erro: "Para enviar, aceite o uso dos seus dados para o cadastro do transporte." };
 
     const admin = criarClienteAdmin();
@@ -124,6 +129,7 @@ export async function concluirCadastro(id: string, d: DadosCadastro): Promise<Re
       curso: texto(d.curso),
       periodo: texto(d.periodo) || null,
       turno: d.turno,
+      dias,
       cpf_path: `${PASTA}/${id}/${cpfArq}`,
       comprovante_path: `${PASTA}/${id}/${compArq}`,
       residencia_path: `${PASTA}/${id}/${residArq}`,

@@ -8,7 +8,7 @@ import { AcaoRapida, BotaoEnviar, Formulario } from "@/components/formulario";
 import { AreaTexto, BotaoLink, Campo, Entrada, Selecao, Selo, Titulo } from "@/components/ui";
 import { formatarCpf } from "@/lib/cpf";
 import { CIDADES, SITUACOES_ALUNO, TURNOS, type Cidade, type Sentido } from "@/lib/rotulos";
-import { dataHoraBR, hhmm } from "@/lib/tempo";
+import { DIAS_SEMANA, dataHoraBR, hhmm } from "@/lib/tempo";
 import { CamposDadosAluno } from "../campos-dados";
 import {
   adicionarAnotacao,
@@ -59,6 +59,9 @@ export default async function PaginaAluno({ params }: { params: Promise<{ id: st
       .order("criado_em", { ascending: false }),
   ]);
   if (!usuario || !aluno) notFound();
+  // Dias escritos no pedido de passe (planilha ou cadastro), para conferência.
+  const { data: pedido } = await supabase.from("pre_cadastros").select("dias").eq("aluno_id", id).order("criado_em", { ascending: false }).limit(1).maybeSingle();
+  const diasPedido = (pedido?.dias as string | null) ?? null;
 
   const [foto, comprovante, residencia] = await Promise.all([
     aluno.foto_path ? supabase.storage.from("fotos").createSignedUrl(aluno.foto_path, 3600) : null,
@@ -140,6 +143,31 @@ export default async function PaginaAluno({ params }: { params: Promise<{ id: st
             ) : (
               <RotasAluno rotas={rotas} selecionadas={(rotasAluno ?? []).map((r) => representante.get(r.viagem_modelo_id) ?? r.viagem_modelo_id)} />
             )}
+          </Secao>
+
+          <Secao titulo="Dias com transporte">
+            <input type="hidden" name="dias_enviados" value="1" />
+            <div className="flex flex-wrap gap-2">
+              {DIAS_SEMANA.map((d) => (
+                <label
+                  key={d.valor}
+                  className="flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-white px-3.5 text-sm font-semibold text-slate-700 ring-1 ring-inset ring-slate-200 has-[:checked]:bg-azul-600 has-[:checked]:text-white has-[:checked]:ring-azul-600"
+                >
+                  <input
+                    type="checkbox"
+                    name="dias_semana"
+                    value={d.valor}
+                    defaultChecked={((aluno.dias_semana as number[] | null) ?? []).includes(d.valor)}
+                    className="size-4 accent-white"
+                  />
+                  {d.curto}
+                </label>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-slate-500">
+              O aluno só reserva nos dias marcados (em outro dia, só com troca de horário aprovada). Nenhum marcado = todos os dias.
+              {diasPedido && <> Na planilha/pedido: <strong>{diasPedido}</strong>.</>}
+            </p>
           </Secao>
 
           <div className="flex justify-end border-t border-slate-100 bg-slate-50 px-5 py-4">

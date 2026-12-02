@@ -31,12 +31,14 @@ export default async function HojeAluno({ searchParams }: { searchParams: Promis
     supabase.rpc("minha_volta_2030"),
   ]);
 
-  const listaAmanha = (deAmanha ?? []) as MinhaViagem[];
+  // Dias em que o aluno não tem transporte: a viagem nem aparece (RN01).
+  const doAluno = (l: MinhaViagem[] | null) => (l ?? []).filter((v) => v.motivo !== "fora_dos_dias");
+  const listaAmanha = doAluno(deAmanha as MinhaViagem[] | null);
   // A aba "Amanhã" aparece quando alguma viagem de amanhã já abriu (ou já tem reserva).
   const amanhaAberto = listaAmanha.some((v) => v.reserva_id || (v.motivo !== "ainda_nao_abriu" && v.motivo !== "nao_gerada"));
   const aba = (await searchParams).dia === "amanha" && amanhaAberto ? "amanha" : "hoje";
   const data = aba === "hoje" ? hoje : amanha;
-  const listaBruta = aba === "hoje" ? ((deHoje ?? []) as MinhaViagem[]) : listaAmanha;
+  const listaBruta = aba === "hoje" ? doAluno(deHoje as MinhaViagem[] | null) : listaAmanha;
   // Pontos de embarque e desembarque de cada viagem do dia (escolhidos pela SEMTRANSP, na ordem da rota).
   const idsViagens = listaBruta.map((v) => v.viagem_dia_id).filter((x): x is string => !!x);
   const { data: pts } = idsViagens.length ? await supabase.rpc("pontos_das_viagens", { p_viagens: idsViagens }) : { data: [] };
