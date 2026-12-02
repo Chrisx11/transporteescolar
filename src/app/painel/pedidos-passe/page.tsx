@@ -175,7 +175,7 @@ export default async function PaginaPedidosPasse({ searchParams }: { searchParam
                     CPF {formatarCpf(p.cpf)} · {p.instituicao?.nome ?? p.instituicao_outra} ({CIDADES[p.cidade]}) · {p.curso}
                   </span>
                 </span>
-                {p.origem === "planilha" && <Selo cor="azul">da planilha</Selo>}
+                {p.origem === "planilha" ? <Selo cor="azul">da planilha</Selo> : <Selo cor="amarelo">novo cadastro</Selo>}
                 <span className="hidden text-xs text-slate-500 sm:block">{dataHoraBR(p.criado_em)}</span>
                 {p.status === "aprovado" && <Selo cor="verde">aprovado</Selo>}
                 {p.status === "recusado" && <Selo cor="vermelho">recusado</Selo>}
