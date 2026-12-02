@@ -74,7 +74,7 @@ export function FormMeusDados(props: { nome: string; cpf: string; telefone: stri
       const r = await salvarContato({ telefone, email });
       if (r.ok) {
         toast.success(r.mensagem);
-        router.refresh();
+        // a ação já devolve a tela atualizada
       } else toast.error(r.erro);
     });
   }

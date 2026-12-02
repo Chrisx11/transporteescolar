@@ -599,7 +599,7 @@ export default async function PainelDoDia({ searchParams }: { searchParams: Prom
     // Volta 20:30 de Itaperuna liberada por um motorista (Fase 4).
     supabase
       .from("liberacoes_2030")
-      .select("status, vagas_minimas, saida_em, onibus:onibus(prefixo), quem:usuarios(nome), reservas:reservas_2030(status)")
+      .select("id, status, vagas_minimas, saida_em, onibus:onibus(prefixo), quem:usuarios(nome), reservas:reservas_2030(status)")
       .eq("data", data)
       .maybeSingle(),
   ]);
@@ -652,7 +652,7 @@ export default async function PainelDoDia({ searchParams }: { searchParams: Prom
         descricao={`${nomeDia}, ${dataBR(data)} — reservas, escala e alertas de cada viagem.`}
         acoes={
           <>
-            <TempoReal />
+            <TempoReal data={data} hoje={data === hoje} viagens={viagens.map((v) => v.id)} liberacao={(lib2030 as { id?: string } | null)?.id ?? null} />
             <AcaoRapida
               acao={gerarViagens}
               campos={{ ate: data }}

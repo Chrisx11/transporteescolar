@@ -84,7 +84,7 @@ export function CartaoViagem({ v, pontos, voltas = [] }: { v: MinhaViagem; ponto
         toast.success(trocando ? "Pontos atualizados." : `${v.nome} reservada!`);
         setEscolhendo(false);
       } else toast.error(r.erro);
-      router.refresh();
+      if (!r.ok) router.refresh();
     });
   }
 
@@ -105,7 +105,7 @@ export function CartaoViagem({ v, pontos, voltas = [] }: { v: MinhaViagem; ponto
         setPontosIda(null);
         setEscolhendo(false);
       } else toast.error(r.erro);
-      router.refresh();
+      if (!r.ok) router.refresh();
     });
   }
 
@@ -115,7 +115,7 @@ export function CartaoViagem({ v, pontos, voltas = [] }: { v: MinhaViagem; ponto
       const r = await cancelarReserva(v.reserva_id!);
       if (r.ok) toast.success("Reserva cancelada.");
       else toast.error(r.erro);
-      router.refresh();
+      if (!r.ok) router.refresh();
     });
   }
 

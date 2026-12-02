@@ -6,7 +6,7 @@ import { criarClienteServidor } from "@/lib/supabase/server";
 import { AcaoRapida, BotaoEnviar, Formulario } from "@/components/formulario";
 import { BotaoLink, Selecao, Selo, Titulo, Vazio, cx } from "@/components/ui";
 import { CIDADES, SENTIDOS, type Cidade, type Sentido } from "@/lib/rotulos";
-import { dataBR } from "@/lib/tempo";
+import { dataBR, hojeSP } from "@/lib/tempo";
 import { RESULTADOS, STATUS_VIAGEM, type ResultadoFrequencia, type StatusViagem } from "@/lib/viagens";
 import { TempoReal } from "../tempo-real";
 import { moverPonto, moverReserva, realocar } from "../acoes";
@@ -104,7 +104,7 @@ export default async function AlunosDaViagem({ params }: { params: Promise<{ id:
         descricao={`${SENTIDOS[v.sentido as Sentido]} · ${CIDADES[v.cidade as Cidade]} · ${dataBR(v.data)} às ${HORA.format(new Date(v.saida_em))} · ${lista.length} aluno(s)`}
         acoes={
           <>
-            <TempoReal />
+            <TempoReal data={v.data} hoje={v.data === hojeSP()} viagens={[v.id]} liberacao={null} />
             {podeMexer && onibus.length > 0 && lista.length > 0 && (
               <AcaoRapida
                 acao={realocar}

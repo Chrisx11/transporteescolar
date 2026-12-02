@@ -65,7 +65,7 @@ export function Volta2030Aluno({ v }: { v: MinhaVolta2030 }) {
       if (!r.ok) toast.error(r.erro);
       else if (r.confirmada) toast.success(`Volta ${hora} confirmada! Vá para o ponto.`);
       else toast.success(`Você está na lista da ${hora}. Faltam ${r.faltam} aluno(s) para confirmar.`);
-      router.refresh();
+      if (!r.ok) router.refresh();
     });
   }
 
@@ -75,7 +75,7 @@ export function Volta2030Aluno({ v }: { v: MinhaVolta2030 }) {
       const r = await desistirVolta2030();
       if (r.ok) toast.success("Você saiu da lista. Continua na volta das 22:00.");
       else toast.error(r.erro);
-      router.refresh();
+      if (!r.ok) router.refresh();
     });
   }
 

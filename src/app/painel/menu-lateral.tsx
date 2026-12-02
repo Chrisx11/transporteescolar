@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { CarregandoLink } from "@/components/carregando-link";
+import { usePrefetchAoPassar } from "@/components/prefetch-ao-passar";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
@@ -21,10 +22,13 @@ function LinkMenu({ item, recolhido, aoNavegar }: { item: ItemMenu; recolhido: b
   const caminho = usePathname();
   const eh = ativo(caminho, item.href);
   const Icone = item.icone;
+  const prefetch = usePrefetchAoPassar(item.href);
   return (
     <Link
       href={item.href}
       onClick={aoNavegar}
+      prefetch={false}
+      {...prefetch}
       aria-current={eh ? "page" : undefined}
       aria-label={recolhido ? item.rotulo : undefined}
       className={cx(

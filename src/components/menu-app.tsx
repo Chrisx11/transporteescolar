@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import type { PrefetchOptions } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import {
   ArrowLeft,
   Bell,
@@ -52,6 +53,7 @@ export function MenuApp({ app, nome, perfil, naoLidos }: { app: QualApp; nome: s
   const [aberto, setAberto] = useState(false);
   const [tela, setTela] = useState<"menu" | "instalar">("menu");
   const caminho = usePathname();
+  const router = useRouter();
   const { plataforma, instalar } = useInstalacao();
   const instalado = plataforma === "instalado";
 
@@ -186,6 +188,7 @@ export function MenuApp({ app, nome, perfil, naoLidos }: { app: QualApp; nome: s
                       key={i.href}
                       href={i.href}
                       onClick={() => setAberto(false)}
+                      onPointerDown={() => router.prefetch(i.href, { kind: "full" } as unknown as PrefetchOptions)}
                       className={cx(
                         "flex h-12 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors",
                         ativo(i) ? "bg-azul-50 text-azul-800" : "text-slate-700 hover:bg-slate-50",

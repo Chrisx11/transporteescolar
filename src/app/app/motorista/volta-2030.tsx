@@ -54,7 +54,7 @@ export function Volta2030({ info }: { info: InfoVolta2030 }) {
       const r = await liberarVolta2030();
       if (r.ok) toast.success(`Volta ${hora} liberada! Os alunos da volta das 22:00 já podem reservar.`);
       else toast.error(r.erro);
-      router.refresh();
+      if (!r.ok) router.refresh();
     });
   }
 
