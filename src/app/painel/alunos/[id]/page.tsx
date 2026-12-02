@@ -21,6 +21,7 @@ import {
 } from "../acoes";
 import { FormDocumentos } from "./form-documentos";
 import { RotasAluno, type Rota } from "./rotas-aluno";
+import { CampoFaculdade } from "./campo-faculdade";
 
 export const metadata: Metadata = { title: "Aluno" };
 
@@ -198,18 +199,9 @@ export default async function PaginaAluno({ params }: { params: Promise<{ id: st
               <Formulario acao={adicionarVinculo} limpar className="gap-3">
                 <input type="hidden" name="aluno_id" value={id} />
                 <div className="grid gap-2 sm:grid-cols-4">
-                  <Campo rotulo="Faculdade" className="sm:col-span-2">
-                    <Selecao name="instituicao_id" required defaultValue="">
-                      <option value="" disabled>
-                        Escolha…
-                      </option>
-                      {(instituicoes ?? []).map((i) => (
-                        <option key={i.id} value={i.id}>
-                          {i.nome} ({CIDADES[i.cidade as Cidade]})
-                        </option>
-                      ))}
-                    </Selecao>
-                  </Campo>
+                  <CampoFaculdade
+                    instituicoes={(instituicoes ?? []).map((i) => ({ id: i.id, nome: i.nome, cidadeNome: CIDADES[i.cidade as Cidade] }))}
+                  />
                   <Campo rotulo="Curso">
                     <Entrada name="curso" required />
                   </Campo>

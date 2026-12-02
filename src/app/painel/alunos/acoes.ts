@@ -148,16 +148,33 @@ export async function adicionarVinculo(_: Estado, fd: FormData): Promise<Estado>
     await sessaoComPerfil("semeduc");
     const aluno_id = campoObrigatorio(fd, "aluno_id", "Aluno");
     const supabase = await criarClienteServidor();
+    let instituicao = campoObrigatorio(fd, "instituicao_id", "Instituição");
+    let nova = "";
+    // Nova instituição cadastrada aqui mesmo (se já existir com o mesmo nome na cidade, usa a que existe).
+    if (instituicao === "nova") {
+      const nome = campoObrigatorio(fd, "nova_nome", "Nome da nova instituição").replace(/\s+/g, " ").trim();
+      const cidade = campoObrigatorio(fd, "nova_cidade", "Cidade da nova instituição");
+      if (cidade !== "campos" && cidade !== "itaperuna") throw new ErroValidacao("Escolha a cidade da instituição.");
+      const { data: existe } = await supabase.from("instituicoes").select("id").eq("cidade", cidade).ilike("nome", nome).maybeSingle();
+      if (existe) instituicao = existe.id;
+      else {
+        const { data: criada, error: e0 } = await supabase.from("instituicoes").insert({ nome, cidade, ativa: true }).select("id").single();
+        if (e0) throw e0;
+        instituicao = criada.id;
+        nova = ` A instituição ${nome} foi cadastrada.`;
+      }
+    }
     const { error } = await supabase.from("aluno_vinculos").insert({
       aluno_id,
-      instituicao_id: campoObrigatorio(fd, "instituicao_id", "Instituição"),
+      instituicao_id: instituicao,
       curso: campoObrigatorio(fd, "curso", "Curso"),
       periodo: campo(fd, "periodo"),
       turno: campoObrigatorio(fd, "turno", "Turno"),
     });
     if (error) throw error;
     revalidatePath(caminho(aluno_id));
-    return { ok: "Vínculo adicionado." };
+    if (nova) revalidatePath("/painel/instituicoes");
+    return { ok: `Curso adicionado.${nova}` };
   });
 }
 
