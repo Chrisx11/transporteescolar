@@ -1,5 +1,6 @@
 "use client";
 
+import { prepararArquivo } from "@/lib/reduzir-imagem";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { CheckCircle2, FileCheck2, IdCard, Loader2, Paperclip, Send, UserRoundPlus, X } from "lucide-react";
@@ -32,10 +33,23 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
 
   const daCidade = instituicoes.filter((i) => i.cidade === cidade);
 
-  function escolher(campo: CampoArquivo, f: File | undefined) {
+  // Fotos são reduzidas no próprio celular antes de enviar (evita o limite de tamanho).
+  const [preparando, setPreparando] = useState(0);
+  async function escolher(campo: CampoArquivo, original: File | undefined) {
     setErro(null);
-    if (f && f.size > MAX_MB * 1024 * 1024) {
-      setErro(`O arquivo "${f.name}" passa de ${MAX_MB} MB. Tire uma foto com menos qualidade ou envie em PDF.`);
+    if (!original) {
+      setArquivos((a) => ({ ...a, [campo]: undefined }));
+      return;
+    }
+    setPreparando((n) => n + 1);
+    const f = await prepararArquivo(original);
+    setPreparando((n) => n - 1);
+    if (!["application/pdf", "image/jpeg", "image/png", "image/webp"].includes(f.type)) {
+      setErro(`O arquivo "${original.name}" não é aceito. Envie uma foto (JPG ou PNG) ou um PDF.`);
+      return;
+    }
+    if (f.size > MAX_MB * 1024 * 1024) {
+      setErro(`O PDF "${f.name}" passa de ${MAX_MB} MB. Envie uma foto do documento no lugar do PDF.`);
       return;
     }
     setArquivos((a) => ({ ...a, [campo]: f }));
@@ -238,7 +252,7 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
         <ItemDocumento titulo="Foto do rosto" texto="Foto recente, de frente (ajuda o motorista a conferir o embarque).">
           <Anexo campo="foto" arquivo={arquivos.foto} aoEscolher={escolher} rotulo="Anexar foto" aceita="image/*" />
         </ItemDocumento>
-        <p className="text-xs text-slate-500">PDF, JPG, PNG ou WEBP, até {MAX_MB} MB cada.</p>
+        <p className="text-xs text-slate-500">Foto ou PDF. Fotos grandes são reduzidas automaticamente; PDF até {MAX_MB} MB.</p>
       </Secao>
 
       <label className="flex items-start gap-3 text-sm text-slate-700">
@@ -249,7 +263,7 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
 
       {erro && <Aviso tipo="erro">{erro}</Aviso>}
 
-      <Botao type="submit" disabled={enviando} className="h-12 text-base">
+      <Botao type="submit" disabled={enviando || preparando > 0} className="h-12 text-base">
         {enviando ? <Loader2 className="animate-spin" /> : <Send />}
         {enviando ? "Enviando documentos…" : "Enviar cadastro"}
       </Botao>
