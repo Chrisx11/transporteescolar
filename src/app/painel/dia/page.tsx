@@ -32,6 +32,7 @@ import { carregarDia, type ViagemDoDia } from "./dados";
 import { AlertasSemtransp } from "../alertas-semtransp";
 import { TempoReal } from "./tempo-real";
 import { CaixaAdiantar } from "./caixa-adiantar";
+import { LinhaDialogo } from "./linha-dialogo";
 import {
   adicionarOnibusDia,
   cancelarViagem,
@@ -134,15 +135,30 @@ function CartaoViagemDia({
   const excesso = reservavel && v.capacidade > 0 && v.reservas > v.capacidade;
 
   return (
-    <details
-      className={cx(
-        "group border-b border-slate-500 last:border-b-0 open:bg-slate-50/70",
-        cancelada && "opacity-60",
-      )}
-    >
-      <summary className={cx(COLUNAS, "cursor-pointer list-none items-center px-4 py-3 text-sm hover:bg-slate-50 [&::-webkit-details-marker]:hidden")}>
+    <LinhaDialogo
+      classeLinha={cx("border-b border-slate-500 last:border-b-0", cancelada && "opacity-60")}
+      classeBotao={cx(COLUNAS, "cursor-pointer items-center px-4 py-3 text-sm hover:bg-slate-50")}
+      titulo={
+        <div className="flex items-center gap-3">
+          <span className={cx("flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white", cor)}>
+            <Icone className="size-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-center gap-2 text-lg font-bold text-slate-900">
+              <span className="tabular-nums">{HORA.format(new Date(v.saida_em))}</span>
+              <span className="truncate">{v.nome}</span>
+            </p>
+            <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <Selo cor={status.cor}>{status.rotulo}</Selo>
+              {reservavel && <Prazo v={v} />}
+            </p>
+          </div>
+        </div>
+      }
+      linha={
+        <>
         <span className="flex items-center gap-2">
-          <ChevronRight className="size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-90" />
+          <ChevronRight className="size-4 shrink-0 text-slate-400" />
           <span className="text-base font-bold tabular-nums">{HORA.format(new Date(v.saida_em))}</span>
         </span>
         <span className="flex min-w-0 items-center gap-2">
@@ -225,9 +241,10 @@ function CartaoViagemDia({
             </span>
           )}
         </span>
-      </summary>
-
-      <div className="flex flex-col gap-4 px-4 pb-5 pl-11 pt-1 lg:max-w-3xl">
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4 px-5 pb-5 pt-4">
         {cancelada && v.ocorrencia_descricao && <Aviso tipo="erro">Cancelada: {v.ocorrencia_descricao}</Aviso>}
         {v.status === "com_ocorrencia" && v.ocorrencia_descricao && (
           <Aviso tipo="erro">Ocorrência: {v.ocorrencia_descricao} (faltas anuladas)</Aviso>
@@ -420,7 +437,7 @@ function CartaoViagemDia({
         )}
       </div>
 
-      <footer className="flex flex-wrap items-center gap-2 border-t border-slate-200/70 px-4 py-3 pl-11 lg:max-w-3xl">
+      <footer className="flex flex-wrap items-center gap-2 rounded-b-3xl border-t border-slate-200/70 bg-slate-50/60 px-5 py-3">
         {reservavel && (
           <LinkAcao href={`/painel/dia/${v.id}`} icone={ListChecks}>
             Ver alunos
@@ -479,7 +496,7 @@ function CartaoViagemDia({
           </details>
         )}
       </footer>
-    </details>
+    </LinhaDialogo>
   );
 }
 
