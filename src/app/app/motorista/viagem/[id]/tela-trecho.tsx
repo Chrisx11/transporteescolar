@@ -6,6 +6,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import {
   ArrowLeft,
+  ArrowRightLeft,
   Bus,
   CheckCircle2,
   Circle,
@@ -29,6 +30,7 @@ import { enfileirar, enviarFila, pendentes } from "@/lib/fila-presencas";
 import { mensagemErro } from "@/lib/acoes";
 import { CIDADES_CURTO, SENTIDOS, type Cidade, type Sentido } from "@/lib/rotulos";
 import { STATUS_VIAGEM, type StatusViagem } from "@/lib/viagens";
+import { TrocarOnibus } from "./trocar-onibus";
 
 type Trecho = {
   id: string;
@@ -84,6 +86,8 @@ export function TelaTrecho({ vdo }: { vdo: string }) {
   const [ocupado, setOcupado] = useState(false);
   const [fotos, setFotos] = useState<Record<string, string>>({});
   const [manualPara, setManualPara] = useState<Aluno | null>(null);
+  const [trocando, setTrocando] = useState(false);
+  const fecharTroca = useCallback(() => setTrocando(false), []);
   const [fila, setFila] = useState(0);
   const [gps, setGps] = useState<"parado" | "enviando" | "erro">("parado");
   const [erroGps, setErroGps] = useState<string | null>(null);
@@ -300,6 +304,16 @@ export function TelaTrecho({ vdo }: { vdo: string }) {
           {v && <Selo cor={STATUS_VIAGEM[v.status].cor}>{encerrado ? "Encerrada" : STATUS_VIAGEM[v.status].rotulo}</Selo>}
         </div>
 
+        {!encerrado && v && v.status !== "cancelada" && v.status !== "encerrada" && (
+          <button
+            type="button"
+            onClick={() => (online ? setTrocando(true) : toast.error("Sem internet. Para trocar de ônibus, espere o sinal voltar."))}
+            className="mt-3 flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-amber-50 text-sm font-semibold text-amber-800 ring-1 ring-inset ring-amber-200 hover:bg-amber-100"
+          >
+            <ArrowRightLeft className="size-4" /> Trocar de ônibus (defeito ou outro motivo)
+          </button>
+        )}
+
         <div className="mt-4 flex items-end justify-between">
           <p className="text-4xl font-black tabular-nums text-slate-900">
             {previa ? alunos.length : embarcados}{" "}
@@ -434,6 +448,20 @@ export function TelaTrecho({ vdo }: { vdo: string }) {
       )}
 
       {manualPara && <JanelaMotivo aluno={manualPara} aoFechar={() => setManualPara(null)} aoConfirmar={marcarManual} />}
+      {trocando && (
+        <TrocarOnibus
+          supabase={supabase}
+          vdo={vdo}
+          prefixoAtual={trecho.onibus?.prefixo ?? ""}
+          alunos={alunos.length}
+          aoFechar={fecharTroca}
+          aoTrocar={() => {
+            setTrocando(false);
+            void carregar();
+            router.refresh();
+          }}
+        />
+      )}
     </div>
   );
 }

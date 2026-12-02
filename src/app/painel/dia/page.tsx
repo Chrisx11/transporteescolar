@@ -185,10 +185,13 @@ function CartaoViagemDia({
               <span
                 key={o.id}
                 className={cx("rounded px-1.5 py-0.5 text-[11px] font-bold text-white", o.compartilhado ? "bg-azul-700" : "bg-slate-900")}
-                title={`${o.motorista_nome ?? "sem motorista"}${o.compartilhado ? " · compartilhado com outras linhas" : ""}`}
+                title={`${o.motorista_nome ?? "sem motorista"}${o.compartilhado ? " · compartilhado com outras linhas" : ""}${
+                  o.troca ? ` · trocado pelo motorista (antes: ${o.troca.placa_antes}${o.troca.motivo ? `, ${o.troca.motivo}` : ""})` : ""
+                }`}
               >
                 {o.placa}
                 {o.compartilhado && " ⇄"}
+                {o.troca && <span className="ml-1 rounded bg-amber-400 px-1 text-[10px] text-amber-950">trocado</span>}
               </span>
             ))
           )}
@@ -310,6 +313,12 @@ function CartaoViagemDia({
                     <Selo cor="verde">em viagem</Selo>
                   ) : null}
                 </p>
+                {o.troca && (
+                  <p className="text-xs font-medium text-amber-800">
+                    Trocado pelo motorista{o.troca.em ? ` às ${HORA.format(new Date(o.troca.em))}` : ""}: antes era o {o.troca.placa_antes}
+                    {o.troca.motivo ? ` (${o.troca.motivo})` : ""}
+                  </p>
+                )}
                 {!cancelada ? (
                   <Formulario acao={trocarMotoristaDia} className="mt-1 flex-row items-center gap-1.5">
                     <input type="hidden" name="id" value={o.id} />

@@ -22,6 +22,8 @@ export type OnibusDoDia = {
   embarcados: number;
   iniciada_em: string | null;
   encerrada_em: string | null;
+  /** Troca feita pelo motorista no app (ônibus com defeito etc.). */
+  troca: { placa_antes: string; motivo: string | null; em: string | null } | null;
 };
 
 export type ViagemDoDia = {
@@ -65,6 +67,9 @@ type LinhaOnibus = {
   iniciada_em: string | null;
   encerrada_em: string | null;
   onibus: { prefixo: string; placa: string; capacidade: number; situacao: string } | null;
+  onibus_trocado_de?: string | null;
+  troca_motivo?: string | null;
+  trocado_em?: string | null;
   motorista: { usuario: { nome: string } | null } | null;
 };
 
@@ -85,7 +90,7 @@ export async function carregarDia(data: string): Promise<ViagemDoDia[]> {
 
   const COLUNAS_ONIBUS = "id, viagem_dia_id, onibus_id, motorista_id, extra, iniciada_em, encerrada_em, onibus(prefixo, placa, capacidade, situacao), motorista:motoristas(usuario:usuarios(nome))";
   const [escalaR, { data: reservas }, { data: freq }] = await Promise.all([
-    supabase.from("viagem_dia_onibus").select(`${COLUNAS_ONIBUS}, compartilhado`).in("viagem_dia_id", ids),
+    supabase.from("viagem_dia_onibus").select(`${COLUNAS_ONIBUS}, compartilhado, onibus_trocado_de, troca_motivo, trocado_em`).in("viagem_dia_id", ids),
     supabase
       .from("reservas")
       .select("viagem_dia_id, viagem_dia_onibus_id, ponto_id, embarque:embarques(id)")
@@ -101,6 +106,13 @@ export async function carregarDia(data: string): Promise<ViagemDoDia[]> {
     ? (await supabase.from("viagem_dia_onibus").select(COLUNAS_ONIBUS).in("viagem_dia_id", ids)).data?.map((l) => ({ ...l, compartilhado: false }))
     : escalaR.data;
   const linhas = (escala ?? []) as unknown as LinhaOnibus[];
+  // Placas dos ônibus trocados pelo motorista (para mostrar "antes: …").
+  const trocados = [...new Set(linhas.map((l) => l.onibus_trocado_de).filter((x): x is string => !!x))];
+  const placaAntes = new Map(
+    trocados.length
+      ? ((await supabase.from("onibus").select("id, prefixo, placa").in("id", trocados)).data ?? []).map((o) => [o.id, o.placa ?? o.prefixo])
+      : [],
+  );
   const res = reservas ?? [];
   const viagemPorId = new Map((viagens ?? []).map((v) => [v.id, v]));
   // Trechos de outras linhas que dividem o mesmo ônibus compartilhado (mesma cidade e sentido, até 30 min).
@@ -140,6 +152,9 @@ export async function carregarDia(data: string): Promise<ViagemDoDia[]> {
         embarcados: daViagem.filter((r) => r.viagem_dia_onibus_id === l.id && embarcou(r)).length,
         iniciada_em: l.iniciada_em,
         encerrada_em: l.encerrada_em,
+        troca: l.onibus_trocado_de
+          ? { placa_antes: placaAntes.get(l.onibus_trocado_de) ?? "?", motivo: l.troca_motivo ?? null, em: l.trocado_em ?? null }
+          : null,
       }))
       .sort((a, b) => a.prefixo.localeCompare(b.prefixo, "pt-BR", { numeric: true }));
 
