@@ -158,7 +158,7 @@ export function FormCompletar({ codigo, pedido }: { codigo: string; pedido: Pedi
               <IdCard className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
               <Entrada inputMode="numeric" placeholder="000.000.000-00" value={cpf} onChange={(e) => setCpf(mascaraCpf(e.target.value))} className="pl-10" required />
             </div>
-            <Anexo campo="cpf" arquivo={arquivos.cpf} aoEscolher={escolher} rotulo="Anexar CPF" aceita="image/*,application/pdf" erro={errosDoc.cpf} textoErro />
+            <Anexo campo="cpf" arquivo={arquivos.cpf} aoEscolher={escolher} rotulo="Anexar CPF" aceita="image/*,application/pdf,.pdf,.jpg,.jpeg,.jfif,.png,.webp,.heic,.heif" erro={errosDoc.cpf} textoErro />
           </div>
         </Campo>
         <Campo rotulo="Data de nascimento">
@@ -176,7 +176,7 @@ export function FormCompletar({ codigo, pedido }: { codigo: string; pedido: Pedi
 
       <Secao titulo="Documentos">
         <ItemDocumento titulo="Comprovante de matrícula 2026" texto="Declaração ou comprovante de matrícula da sua instituição (PDF ou foto)." obrigatorio erro={errosDoc.comprovante}>
-          <Anexo campo="comprovante" arquivo={arquivos.comprovante} aoEscolher={escolher} rotulo="Anexar comprovante" aceita="image/*,application/pdf" erro={errosDoc.comprovante} />
+          <Anexo campo="comprovante" arquivo={arquivos.comprovante} aoEscolher={escolher} rotulo="Anexar comprovante" aceita="image/*,application/pdf,.pdf,.jpg,.jpeg,.jfif,.png,.webp,.heic,.heif" erro={errosDoc.comprovante} />
         </ItemDocumento>
         <ItemDocumento
           titulo="Comprovante de residência"
@@ -184,10 +184,10 @@ export function FormCompletar({ codigo, pedido }: { codigo: string; pedido: Pedi
           obrigatorio
           erro={errosDoc.residencia}
         >
-          <Anexo campo="residencia" arquivo={arquivos.residencia} aoEscolher={escolher} rotulo="Anexar comprovante" aceita="image/*,application/pdf" erro={errosDoc.residencia} />
+          <Anexo campo="residencia" arquivo={arquivos.residencia} aoEscolher={escolher} rotulo="Anexar comprovante" aceita="image/*,application/pdf,.pdf,.jpg,.jpeg,.jfif,.png,.webp,.heic,.heif" erro={errosDoc.residencia} />
         </ItemDocumento>
         <ItemDocumento titulo="Foto do rosto" texto="Foto recente, de frente (ajuda o motorista a conferir o embarque)." erro={errosDoc.foto}>
-          <Anexo campo="foto" arquivo={arquivos.foto} aoEscolher={escolher} rotulo="Anexar foto" aceita="image/*" erro={errosDoc.foto} />
+          <Anexo campo="foto" arquivo={arquivos.foto} aoEscolher={escolher} rotulo="Anexar foto" aceita="image/*,.jpg,.jpeg,.jfif,.png,.webp,.heic,.heif" erro={errosDoc.foto} />
         </ItemDocumento>
         <p className="text-xs text-slate-500">Foto ou PDF. Fotos grandes são reduzidas automaticamente; PDF até {MAX_MB} MB.</p>
       </Secao>

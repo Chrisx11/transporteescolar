@@ -168,7 +168,7 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
                 required
               />
             </div>
-            <Anexo campo="cpf" arquivo={arquivos.cpf} aoEscolher={escolher} rotulo="Anexar CPF" aceita="image/*,application/pdf" erro={errosDoc.cpf} textoErro />
+            <Anexo campo="cpf" arquivo={arquivos.cpf} aoEscolher={escolher} rotulo="Anexar CPF" aceita="image/*,application/pdf,.pdf,.jpg,.jpeg,.jfif,.png,.webp,.heic,.heif" erro={errosDoc.cpf} textoErro />
           </div>
         </Campo>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -261,7 +261,7 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
           obrigatorio
           erro={errosDoc.comprovante}
         >
-          <Anexo campo="comprovante" arquivo={arquivos.comprovante} aoEscolher={escolher} rotulo="Anexar comprovante" aceita="image/*,application/pdf" erro={errosDoc.comprovante} />
+          <Anexo campo="comprovante" arquivo={arquivos.comprovante} aoEscolher={escolher} rotulo="Anexar comprovante" aceita="image/*,application/pdf,.pdf,.jpg,.jpeg,.jfif,.png,.webp,.heic,.heif" erro={errosDoc.comprovante} />
         </ItemDocumento>
         <ItemDocumento
           titulo="Comprovante de residência"
@@ -269,10 +269,10 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
           obrigatorio
           erro={errosDoc.residencia}
         >
-          <Anexo campo="residencia" arquivo={arquivos.residencia} aoEscolher={escolher} rotulo="Anexar comprovante" aceita="image/*,application/pdf" erro={errosDoc.residencia} />
+          <Anexo campo="residencia" arquivo={arquivos.residencia} aoEscolher={escolher} rotulo="Anexar comprovante" aceita="image/*,application/pdf,.pdf,.jpg,.jpeg,.jfif,.png,.webp,.heic,.heif" erro={errosDoc.residencia} />
         </ItemDocumento>
         <ItemDocumento titulo="Foto do rosto" texto="Foto recente, de frente (ajuda o motorista a conferir o embarque)." erro={errosDoc.foto}>
-          <Anexo campo="foto" arquivo={arquivos.foto} aoEscolher={escolher} rotulo="Anexar foto" aceita="image/*" erro={errosDoc.foto} />
+          <Anexo campo="foto" arquivo={arquivos.foto} aoEscolher={escolher} rotulo="Anexar foto" aceita="image/*,.jpg,.jpeg,.jfif,.png,.webp,.heic,.heif" erro={errosDoc.foto} />
         </ItemDocumento>
         <p className="text-xs text-slate-500">Foto ou PDF. Fotos grandes são reduzidas automaticamente; PDF até {MAX_MB} MB.</p>
       </Secao>
