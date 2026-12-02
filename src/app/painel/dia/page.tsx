@@ -136,7 +136,7 @@ function CartaoViagemDia({
   return (
     <details
       className={cx(
-        "group border-b border-slate-100 last:border-b-0 open:bg-slate-50/70",
+        "group border-b border-slate-500 last:border-b-0 open:bg-slate-50/70",
         cancelada && "opacity-60",
       )}
     >
@@ -498,9 +498,9 @@ function TabelaViagens({
   liberada2030?: boolean;
 }) {
   return (
-    <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-suave">
+    <div className="overflow-x-auto rounded-2xl border border-slate-500 bg-white shadow-suave">
       <div className="min-w-[1240px]">
-        <div className={cx(COLUNAS, "border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500")}>
+        <div className={cx(COLUNAS, "border-b border-slate-500 bg-slate-50 px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-slate-500")}>
           <span className="pl-6">Saída</span>
           <span>Viagem</span>
           <span>Situação</span>
