@@ -24,7 +24,7 @@ import {
 import { exigirPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { AcaoRapida, BotaoEnviar, Formulario } from "@/components/formulario";
-import { Aviso, Entrada, Estatistica, LinkAcao, Selecao, Selo, Titulo, Vazio, cx } from "@/components/ui";
+import { Aviso, Entrada, LinkAcao, Selecao, Selo, Titulo, Vazio, cx } from "@/components/ui";
 import { CIDADES, type Cidade } from "@/lib/rotulos";
 import { DIAS_SEMANA, dataBR, diaSemanaIso, hojeSP, somarDias } from "@/lib/tempo";
 import { STATUS_VIAGEM, tempoRestante } from "@/lib/viagens";
@@ -500,6 +500,21 @@ function CartaoViagemDia({
   );
 }
 
+/** Número pequeno da barra do topo (viagens, reservas, ocupação, alertas). */
+function Numero({ icone: Icone, valor, rotulo, alerta = false }: { icone: typeof Bus; valor: number | string; rotulo: string; alerta?: boolean }) {
+  return (
+    <span
+      className={cx(
+        "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 ring-1 ring-inset",
+        alerta ? "bg-rose-50 text-rose-800 ring-rose-200" : "bg-white text-slate-600 ring-slate-200",
+      )}
+    >
+      <Icone className="size-3.5 opacity-70" />
+      <strong className="text-sm tabular-nums text-slate-900">{valor}</strong> {rotulo}
+    </span>
+  );
+}
+
 /** Colunas da tabela de viagens (cabeçalho e linhas usam a mesma grade). */
 const COLUNAS = "grid grid-cols-[84px_minmax(200px,2fr)_150px_minmax(160px,1.2fr)_80px_96px_minmax(100px,0.9fr)_minmax(140px,1.2fr)_56px] items-center gap-4";
 
@@ -651,9 +666,26 @@ export default async function PainelDoDia({ searchParams }: { searchParams: Prom
         Painel do dia
       </Titulo>
 
-      <AlertasSemtransp />
+      <AlertasSemtransp compacto />
 
-      <div className="mb-6 flex flex-wrap items-center gap-2">
+      {/* Barra única: cidade, dia e números do dia (a tabela fica logo abaixo). */}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="flex gap-1 rounded-xl bg-slate-100 p-1" role="tablist" aria-label="Cidade">
+          {(["campos", "itaperuna"] as Cidade[]).map((c) => (
+            <Link
+              key={c}
+              href={endereco(data, c)}
+              role="tab"
+              aria-selected={c === cidade}
+              className={cx(
+                "rounded-lg px-4 py-1.5 text-sm font-semibold transition-colors",
+                c === cidade ? "bg-azul-600 text-white shadow-sm" : "text-slate-600 hover:text-slate-900",
+              )}
+            >
+              {CIDADES[c]}
+            </Link>
+          ))}
+        </div>
         <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
           {dias.map((d) => (
             <Link
@@ -675,6 +707,18 @@ export default async function PainelDoDia({ searchParams }: { searchParams: Prom
             <RefreshCw className="size-3.5" /> Ver
           </button>
         </form>
+        {viagens.length > 0 && (
+          <div className="ml-auto flex flex-wrap items-center gap-1.5 text-xs">
+            <Numero icone={Bus} valor={daCidade.length} rotulo="viagens" />
+            <Numero icone={Users} valor={totalReservas} rotulo="reservas" />
+            <Numero
+              icone={Gauge}
+              valor={totalCapacidade ? `${Math.round((totalReservas / totalCapacidade) * 100)}%` : "–"}
+              rotulo={`ocupação · ${totalCapacidade} lugares`}
+            />
+            <Numero icone={AlertTriangle} valor={totalAlertas} rotulo="alertas" alerta={totalAlertas > 0} />
+          </div>
+        )}
       </div>
 
       {viagens.length === 0 ? (
@@ -693,40 +737,8 @@ export default async function PainelDoDia({ searchParams }: { searchParams: Prom
         </div>
       ) : (
         <>
-          <div className="mb-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Estatistica rotulo="Viagens" valor={daCidade.length} icone={Bus} cor="azul" />
-            <Estatistica rotulo="Reservas" valor={totalReservas} icone={Users} cor="verde" />
-            <Estatistica
-              rotulo="Ocupação"
-              valor={totalCapacidade ? `${Math.round((totalReservas / totalCapacidade) * 100)}%` : "–"}
-              icone={Gauge}
-              cor="ciano"
-              detalhe={`${totalCapacidade} lugares escalados`}
-            />
-            <Estatistica rotulo="Alertas" valor={totalAlertas} icone={AlertTriangle} cor={totalAlertas ? "rosa" : "verde"} />
-          </div>
-
-          <div className="mb-8 flex justify-center">
-            <div className="inline-flex rounded-2xl bg-slate-100 p-1.5" role="tablist" aria-label="Cidade">
-              {(["campos", "itaperuna"] as Cidade[]).map((c) => (
-                <Link
-                  key={c}
-                  href={endereco(data, c)}
-                  role="tab"
-                  aria-selected={c === cidade}
-                  className={cx(
-                    "flex min-w-40 items-center justify-center rounded-xl px-8 py-2.5 text-base font-semibold transition-all",
-                    c === cidade ? "bg-azul-600 text-white shadow-md shadow-azul-600/30" : "text-slate-600 hover:text-slate-900",
-                  )}
-                >
-                  {CIDADES[c]}
-                </Link>
-              ))}
-            </div>
-          </div>
-
           {cidade === "itaperuna" && volta2030 && (
-            <div className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl bg-violet-50 px-4 py-3 text-sm text-violet-900 ring-1 ring-violet-200">
+            <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900 ring-1 ring-violet-200">
               <span className="font-semibold">Volta 20:30</span>
               <span>
                 liberada por {volta2030.quem?.nome ?? "motorista"} · ônibus {volta2030.onibus?.prefixo} · mínimo {volta2030.vagas_minimas}
@@ -741,14 +753,18 @@ export default async function PainelDoDia({ searchParams }: { searchParams: Prom
             </div>
           )}
           {cidade === "itaperuna" && !volta2030 && daCidade.some((v) => v.podeAdiantar && v.status !== "cancelada") && (
-            <div className="mb-6 flex flex-col gap-2 rounded-2xl bg-violet-50 px-4 py-3 text-sm text-violet-900 ring-1 ring-violet-200">
-              <p>
-                <span className="font-semibold">Permissão para adiantar rota (volta 20:30):</span>{" "}
-                {daCidade.find((v) => v.adiantar_2030)
-                  ? "o motorista da linha marcada pode liberar a volta das 20:30. Marcar outra tira desta."
-                  : "nenhuma linha marcada hoje. Marque a linha do revezamento; o motorista dela é avisado."}
-              </p>
-              <div className="flex flex-wrap gap-2">
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900 ring-1 ring-violet-200">
+              <span
+                className="font-semibold"
+                title={
+                  daCidade.find((v) => v.adiantar_2030)
+                    ? "O motorista da linha marcada pode liberar a volta das 20:30. Marcar outra tira desta."
+                    : "Nenhuma linha marcada. Marque a linha do revezamento; o motorista dela é avisado."
+                }
+              >
+                Adiantar para 20:30:
+              </span>
+              <div className="flex flex-wrap gap-1.5">
                 {daCidade
                   .filter((v) => v.podeAdiantar && v.status !== "cancelada")
                   .map((v) => (
@@ -762,7 +778,6 @@ export default async function PainelDoDia({ searchParams }: { searchParams: Prom
             <Vazio icone={Bus}>Nenhuma viagem de {CIDADES[cidade]} em {dataBR(data)}.</Vazio>
           ) : (
             <section className="mb-10">
-              <p className="mb-3 text-sm text-slate-500">Clique numa viagem para ver detalhes e ações.</p>
               <TabelaViagens viagens={daCidade} onibus={opcoesOnibus} motoristas={opcoesMotoristas} liberada2030={!!volta2030} />
             </section>
           )}

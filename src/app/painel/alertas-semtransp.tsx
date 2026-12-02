@@ -13,7 +13,8 @@ const HORA = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", h
  * Alertas da SEMTRANSP no painel (Fase 6): documentos da frota vencidos ou
  * vencendo e, opcionalmente, viagens de hoje e amanhã com mais reservas que lugares.
  */
-export async function AlertasSemtransp({ excesso = false }: { excesso?: boolean }) {
+/** compacto: uma linha só ("Avisos: …") que abre ao clicar (Painel do dia, para a tabela ficar mais acima). */
+export async function AlertasSemtransp({ excesso = false, compacto = false }: { excesso?: boolean; compacto?: boolean }) {
   const supabase = await criarClienteServidor();
   const hoje = hojeSP();
   const [{ data }, dias, { data: modelos }, { data: naViagem }] = await Promise.all([
@@ -36,9 +37,8 @@ export async function AlertasSemtransp({ excesso = false }: { excesso?: boolean 
   if (vencimentos.length === 0 && lotadas.length === 0 && faltaPonto.length === 0) return null;
 
   const situacao = (d: number | null) => (d === null ? "sem validade" : d < 0 ? `vencido há ${-d} dia(s)` : d === 0 ? "vence hoje" : `vence em ${d} dia(s)`);
-
-  return (
-    <div className="mb-6 grid gap-4 lg:grid-cols-2">
+  const grade = (
+    <div className={compacto ? "grid gap-3 p-3 pt-0 lg:grid-cols-2" : "mb-6 grid gap-4 lg:grid-cols-2"}>
       {faltaPonto.length > 0 && (
         <section className="rounded-2xl border border-red-200 bg-red-50/60 p-4 lg:col-span-2">
           <p className="mb-1 flex items-center gap-2 font-semibold text-red-800">
@@ -105,5 +105,30 @@ export async function AlertasSemtransp({ excesso = false }: { excesso?: boolean 
         </section>
       )}
     </div>
+  );
+  if (!compacto) return grade;
+
+  const partes = [
+    faltaPonto.length > 0 && `${faltaPonto.length} viagem(ns) sem pontos`,
+    lotadas.length > 0 && `${lotadas.length} com excesso de reservas`,
+    vencimentos.length > 0 && `${vencimentos.length} documento(s) da frota`,
+  ].filter(Boolean);
+  const grave = faltaPonto.length > 0 || lotadas.length > 0 || vencimentos.some((v) => v.dias !== null && v.dias < 0);
+  return (
+    <details className={grave ? "group mb-3 rounded-xl border border-red-200 bg-red-50/40" : "group mb-3 rounded-xl border border-amber-200 bg-amber-50/40"}>
+      <summary
+        className={
+          "flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm [&::-webkit-details-marker]:hidden " +
+          (grave ? "text-red-800" : "text-amber-900")
+        }
+      >
+        <AlertTriangle className="size-4 shrink-0" />
+        <span className="font-semibold">Avisos:</span>
+        <span className="truncate">{partes.join(" · ")}</span>
+        <span className="ml-auto shrink-0 text-xs font-semibold underline-offset-2 group-open:hidden hover:underline">ver</span>
+        <span className="ml-auto hidden shrink-0 text-xs font-semibold group-open:inline">fechar</span>
+      </summary>
+      {grade}
+    </details>
   );
 }
