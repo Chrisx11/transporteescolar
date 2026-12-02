@@ -211,13 +211,18 @@ export function CartaoViagem({ v, pontos, voltas = [] }: { v: MinhaViagem; ponto
             </div>
             {!v.embarcado && !v.resultado && v.embarque_de && v.embarque_ate && (
               agora >= new Date(v.embarque_de).getTime() && agora <= new Date(v.embarque_ate).getTime() ? (
-                <BotaoLink href="/app/ler-qr" className="h-12 w-full text-base">
-                  <ScanLine /> Ler QR code do ônibus
-                </BotaoLink>
+                <div className="flex flex-col gap-1.5">
+                  <BotaoLink href="/app/ler-qr" className="h-12 w-full text-base">
+                    <ScanLine /> Ler QR code do ônibus
+                  </BotaoLink>
+                  <p className="text-center text-xs text-slate-500">
+                    Sem sinal no ponto? Leia o QR dentro do ônibus quando a internet voltar, antes de descer.
+                  </p>
+                </div>
               ) : agora < new Date(v.embarque_de).getTime() ? (
                 <p className="flex items-center gap-1.5 text-xs text-slate-500">
-                  <ScanLine className="size-3.5" /> Leitura do QR das {HORA.format(new Date(v.embarque_de))} às{" "}
-                  {HORA.format(new Date(v.embarque_ate))}
+                  <ScanLine className="size-3.5" /> Leitura do QR a partir das {HORA.format(new Date(v.embarque_de))}, até
+                  o motorista encerrar a viagem
                 </p>
               ) : null
             )}

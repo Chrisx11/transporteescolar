@@ -191,7 +191,7 @@ describe("leitura do QR code", () => {
   it("fora da janela de horário é recusado", async () => {
     await relogio(db, "2026-10-26 04:00:00-03");
     expect(await falhaComo(db, B, "select embarcar_qr($1, $2, $3)", [ids.token01, PERTO.lat, PERTO.lng])).toMatch(
-      /Fora do horário de embarque.*04:30.*06:00/,
+      /Fora do horário de embarque.*a partir das 04:30, até o motorista encerrar/,
     );
     await relogio(db, "2026-10-26 05:05:00-03");
   });
@@ -213,6 +213,8 @@ describe("leitura do QR code", () => {
 
   it("outro ônibus da viagem, com lugar: aceita e troca a alocação", async () => {
     // 02 tem 2 lugares e só E alocado. Sem localização recente do motorista 02 → sem verificação.
+    // Lido às 06:10, 40 min depois da saída (sem sinal no ponto): vale até o motorista encerrar.
+    await relogio(db, "2026-10-26 06:10:00-03");
     const r = await qr(B, ids.token02);
     expect(r.ok).toBe(true);
     expect(r.trocou_de_onibus).toBe(true);
@@ -281,6 +283,8 @@ describe("encerramento e frequência", () => {
     await como(db, M1, "select encerrar_trecho($1)", [ids.tVolta]);
     expect(await resultado(A, ids.vVolta)).toBe("nao_retornou");
     expect(await resultado(C, ids.vVolta)).toBe("falta");
+    // Depois de o motorista encerrar, o QR não confirma mais.
+    expect(await falhaComo(db, C, "select embarcar_qr($1, null, null)", [ids.token01])).toMatch(/já encerrou/);
   });
 
   it("aluno não lê a lista do motorista nem grava embarque direto", async () => {
