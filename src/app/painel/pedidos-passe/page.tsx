@@ -41,6 +41,8 @@ type Pedido = {
   origem: "site" | "planilha";
   linha: string | null;
   dias: string | null;
+  ida_modelo_id?: string | null;
+  volta_modelo_id?: string | null;
   observacao: string | null;
   email_enviado_em: string | null;
   email_erro: string | null;
@@ -61,7 +63,7 @@ const ABAS = [
 
 /** Pedidos de passe: cadastros feitos pelos alunos no formulário público (/cadastro). */
 const POR_PAGINA = 50;
-const COLUNAS_BASE = "id, nome, cpf, telefone, email, cidade, instituicao_outra, curso, periodo, turno, status, origem, linha, dias, observacao, criado_em, instituicao:instituicoes(nome)";
+const COLUNAS_BASE = "id, nome, cpf, telefone, email, cidade, instituicao_outra, curso, periodo, turno, status, origem, linha, dias, observacao, criado_em, ida_modelo_id, volta_modelo_id, instituicao:instituicoes(nome)";
 const COLUNAS = {
   aguardando: "id, nome, telefone, email, cidade, instituicao_outra, curso, linha, dias, email_enviado_em, email_erro, instituicao:instituicoes(nome)",
   pendente: `${COLUNAS_BASE}, data_nascimento, endereco, bairro, cpf_path, comprovante_path, residencia_path, foto_path`,
@@ -106,6 +108,14 @@ export default async function PaginaPedidosPasse({ searchParams }: { searchParam
   ]);
   const naoEnviados = naoEnviadosR.count;
   const lista = (data ?? []) as unknown as Pedido[];
+  // Nome e horário das linhas escolhidas no cadastro ("17:00 ONIBUS UNIG"; a volta vale pelo horário).
+  const idsHorarios = [...new Set(lista.flatMap((p) => [p.ida_modelo_id, p.volta_modelo_id]).filter((x): x is string => !!x))];
+  const { data: modelosEscolhidos } = idsHorarios.length
+    ? await supabase.from("viagens_modelo").select("id, nome, hora_saida, sentido").in("id", idsHorarios)
+    : { data: [] };
+  const horarios = new Map(
+    (modelosEscolhidos ?? []).map((m) => [m.id, m.sentido === "ida" ? `${String(m.hora_saida).slice(0, 5)} ${m.nome}` : String(m.hora_saida)]),
+  );
   const paginas = Math.max(1, Math.ceil((total ?? 0) / POR_PAGINA));
   const linkPagina = (p: number) => `/painel/pedidos-passe?${new URLSearchParams({ aba, q, pagina: String(p) })}`;
 
@@ -189,6 +199,15 @@ export default async function PaginaPedidosPasse({ searchParams }: { searchParam
                   <Dado rotulo="Endereço" valor={[p.endereco, p.bairro].filter(Boolean).join(" · ") || null} />
                   <Dado rotulo="Instituição" valor={`${p.instituicao?.nome ?? `${p.instituicao_outra} (não está na lista)`} · ${CIDADES[p.cidade]}`} />
                   <Dado rotulo="Curso" valor={`${p.curso}${p.periodo ? ` · ${p.periodo}` : ""} · ${TURNOS[p.turno]}`} />
+                  {(p.ida_modelo_id || p.volta_modelo_id) && (
+                    <Dado
+                      rotulo="Horários escolhidos"
+                      valor={[
+                        p.ida_modelo_id && `Ida ${horarios.get(p.ida_modelo_id) ?? "?"}`,
+                        p.volta_modelo_id && `Volta ${horarios.get(p.volta_modelo_id)?.slice(0, 5) ?? "?"}`,
+                      ].filter(Boolean).join(" · ")}
+                    />
+                  )}
                   {(p.linha || p.dias) && <Dado rotulo={p.origem === "planilha" ? "Linha e dias (planilha)" : "Dias com transporte"} valor={[p.linha, p.dias].filter(Boolean).join(" · ")} />}
                   {p.observacao && (
                     <div className="sm:col-span-2">

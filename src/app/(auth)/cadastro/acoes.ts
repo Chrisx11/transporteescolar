@@ -74,6 +74,9 @@ export type DadosCadastro = {
   turno: string;
   /** Dias em que vai usar o transporte (1 = segunda … 6 = sábado). */
   dias: number[];
+  /** Linha da ida e horário da volta escolhidos ("" = não vai usar). */
+  ida_modelo_id: string;
+  volta_modelo_id: string;
   aceite: boolean;
 };
 
@@ -93,6 +96,13 @@ export async function concluirCadastro(id: string, d: DadosCadastro): Promise<Re
     if (!["manha", "tarde", "noite", "integral"].includes(d.turno)) return { ok: false, erro: "Escolha o turno." };
     const dias = textoDosDias((d.dias ?? []).map(Number));
     if (!dias) return { ok: false, erro: "Marque os dias em que vai usar o transporte." };
+    const ida = texto(d.ida_modelo_id) || null;
+    const volta = texto(d.volta_modelo_id) || null;
+    if (!ida && !volta) return { ok: false, erro: "Escolha pelo menos a ida ou a volta." };
+    const escolhidos = [ida, volta].filter((x): x is string => !!x);
+    const { data: modelos } = await criarClienteAdmin().from("viagens_modelo").select("id, cidade, sentido").in("id", escolhidos);
+    const confere = (id: string | null, sentido: string) => !id || (modelos ?? []).some((m) => m.id === id && m.sentido === sentido && m.cidade === d.cidade);
+    if (!confere(ida, "ida") || !confere(volta, "volta")) return { ok: false, erro: "Escolha de novo os horários da ida e da volta." };
     if (!d.aceite) return { ok: false, erro: "Para enviar, aceite o uso dos seus dados para o cadastro do transporte." };
 
     const admin = criarClienteAdmin();
@@ -130,6 +140,8 @@ export async function concluirCadastro(id: string, d: DadosCadastro): Promise<Re
       periodo: texto(d.periodo) || null,
       turno: d.turno,
       dias,
+      ida_modelo_id: ida,
+      volta_modelo_id: volta,
       cpf_path: `${PASTA}/${id}/${cpfArq}`,
       comprovante_path: `${PASTA}/${id}/${compArq}`,
       residencia_path: `${PASTA}/${id}/${residArq}`,

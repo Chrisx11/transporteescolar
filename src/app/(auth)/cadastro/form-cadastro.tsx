@@ -1,5 +1,6 @@
 "use client";
 
+import { EscolherHorarios, type ModeloHorario } from "./escolher-horarios";
 import { DIAS_CURTOS } from "@/lib/dias";
 import { prepararArquivo } from "@/lib/reduzir-imagem";
 import Link from "next/link";
@@ -22,7 +23,9 @@ export function mascaraTelefone(v: string) {
   return `(${d.slice(0, 2)}) ${d.slice(2, d.length - 4)}-${d.slice(-4)}`;
 }
 
-export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) {
+export function FormCadastro({ instituicoes, modelos = [] }: { instituicoes: Instituicao[]; modelos?: ModeloHorario[] }) {
+  const [turno, setTurno] = useState("");
+  const [erroHorarios, setErroHorarios] = useState<string | null>(null);
   const [cpf, setCpf] = useState("");
   const [telefone, setTelefone] = useState("");
   const [cidade, setCidade] = useState<"" | "campos" | "itaperuna">("");
@@ -79,7 +82,18 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
       document.getElementById("campo-dias")?.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
     }
+    const ida = String(fd.get("ida_modelo_id") ?? "");
+    const volta = String(fd.get("volta_modelo_id") ?? "");
+    const falhaHorario = !ida || !volta ? "Escolha a ida e a volta (ou marque que não vai usar)." : ida === "nenhuma" && volta === "nenhuma" ? "Escolha pelo menos a ida ou a volta." : null;
+    if (falhaHorario) {
+      setErroHorarios(falhaHorario);
+      setErro(`Horários: ${falhaHorario.charAt(0).toLowerCase()}${falhaHorario.slice(1)}`);
+      document.getElementById("campo-horarios")?.scrollIntoView({ block: "center", behavior: "smooth" });
+      return;
+    }
     const dados: DadosCadastro = {
+      ida_modelo_id: ida === "nenhuma" ? "" : ida,
+      volta_modelo_id: volta === "nenhuma" ? "" : volta,
       nome: String(fd.get("nome") ?? ""),
       cpf,
       data_nascimento: String(fd.get("data_nascimento") ?? ""),
@@ -250,7 +264,7 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
             <Entrada name="periodo" placeholder="Ex.: 3º" />
           </Campo>
           <Campo rotulo="Turno" className="sm:col-span-2">
-            <Selecao name="turno" defaultValue="" required>
+            <Selecao name="turno" value={turno} onChange={(e) => setTurno(e.target.value)} required>
               <option value="" disabled>
                 Escolha…
               </option>
@@ -278,6 +292,16 @@ export function FormCadastro({ instituicoes }: { instituicoes: Instituicao[] }) 
           </div>
           {erroDias && <p className="text-xs font-semibold text-red-700">Marque pelo menos um dia.</p>}
         </fieldset>
+        {cidade && turno ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-medium text-slate-700">Horários que você vai usar</p>
+            <EscolherHorarios modelos={modelos} cidade={cidade} turno={turno} erro={erroHorarios} aoMudar={() => setErroHorarios(null)} />
+          </div>
+        ) : (
+          <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-500 ring-1 ring-slate-100">
+            Escolha a cidade e o turno para ver os horários da ida e da volta.
+          </p>
+        )}
       </Secao>
 
       <Secao titulo="Documentos">

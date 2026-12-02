@@ -95,6 +95,10 @@ export async function aprovarPreCadastro(_: Estado, fd: FormData): Promise<Estad
       throw e;
     }
 
+    // Horários escolhidos no cadastro: já ficam liberados (a Educação ajusta depois, se precisar).
+    const rotas = [p.ida_modelo_id, p.volta_modelo_id].filter(Boolean);
+    if (rotas.length) await supabase.from("aluno_viagens").insert(rotas.map((viagem_modelo_id) => ({ aluno_id: novo.id, viagem_modelo_id })));
+
     if (p.instituicao_id) {
       await supabase
         .from("aluno_vinculos")
