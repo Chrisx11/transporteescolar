@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
-import { KeyRound, Pencil, Plus, UsersRound } from "lucide-react";
+import { KeyRound, Pencil, Plus, Trash2, UsersRound } from "lucide-react";
 import { exigirPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { AcaoRapida, BotaoEnviar, Formulario } from "@/components/formulario";
 import { BotaoLink, Campo, Cartao, Entrada, Selecao, Selo, Tabela, Titulo, LinkAcao } from "@/components/ui";
 import { formatarCpf } from "@/lib/cpf";
 import { PERFIS, type Perfil } from "@/lib/rotulos";
-import { alternarEquipe, novaSenhaEquipe, salvarUsuarioEquipe } from "./acoes";
+import { alternarEquipe, excluirUsuarioEquipe, novaSenhaEquipe, salvarUsuarioEquipe } from "./acoes";
 
 export const metadata: Metadata = { title: "Usuários e senhas" };
 
@@ -95,6 +95,16 @@ export default async function PaginaUsuarios({ searchParams }: { searchParams: P
                         campos={{ id: u.id, ativo: String(!u.ativo) }}
                         rotulo={u.ativo ? "Bloquear" : "Liberar"}
                         variante={u.ativo ? "perigo" : "secundario"}
+                      />
+                    )}
+                    {u.id !== sessao.id && (
+                      <AcaoRapida
+                        acao={excluirUsuarioEquipe}
+                        campos={{ id: u.id }}
+                        rotulo="Excluir"
+                        icone={<Trash2 />}
+                        variante="perigo"
+                        confirmar={`Excluir o cadastro de ${u.nome}? O login deixa de existir e não dá para desfazer. O que a pessoa já fez fica no histórico sem o nome dela${u.perfil === "motorista" ? " (as viagens dela ficam sem motorista)" : ""}. Para só afastar a pessoa, use Bloquear.`}
                       />
                     )}
                   </div>

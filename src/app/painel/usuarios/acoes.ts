@@ -58,3 +58,27 @@ export async function alternarEquipe(_: Estado, fd: FormData): Promise<Estado> {
     revalidatePath("/painel/usuarios");
   });
 }
+
+/**
+ * Exclui o cadastro (login e ficha). O que a pessoa fez fica no histórico sem o nome
+ * dela (ex.: viagens que o motorista fez ficam "sem motorista"). Para afastar alguém
+ * que já trabalhou, prefira Bloquear.
+ */
+export async function excluirUsuarioEquipe(_: Estado, fd: FormData): Promise<Estado> {
+  return executar(async () => {
+    const sessao = await sessaoComPerfil("admin");
+    const id = campoObrigatorio(fd, "id", "id");
+    if (id === sessao.id) throw new ErroValidacao("Você não pode excluir o próprio cadastro.");
+    const supabase = await criarClienteServidor();
+    const { data: u } = await supabase.from("usuarios").select("nome, perfil").eq("id", id).maybeSingle();
+    if (!u || !PERFIS_EQUIPE.includes(u.perfil as Perfil)) throw new ErroValidacao("Cadastro não encontrado.");
+    if (u.perfil === "admin") {
+      const { count } = await supabase.from("usuarios").select("id", { count: "exact", head: true }).eq("perfil", "admin").eq("ativo", true);
+      if ((count ?? 0) <= 1) throw new ErroValidacao("Não dá para excluir o único administrador.");
+    }
+    const { error } = await criarClienteAdmin().auth.admin.deleteUser(id);
+    if (error) throw error;
+    revalidatePath("/painel/usuarios");
+    return { ok: `Cadastro de ${u.nome} excluído.` };
+  });
+}
