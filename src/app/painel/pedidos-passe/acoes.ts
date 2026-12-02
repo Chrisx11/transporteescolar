@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import sharp from "sharp";
 import { sessaoComPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
@@ -16,13 +17,31 @@ async function avisarPorEmail(email: Email | null): Promise<string> {
   return r?.ok ? ` O aluno foi avisado por e-mail (${email.para}).` : " Não foi possível enviar o e-mail de aviso; avise pelo WhatsApp.";
 }
 
-/** Copia um arquivo do pedido para a pasta do aluno (bucket de destino pode ser outro). */
-async function copiar(origem: string, bucket: "documentos" | "fotos", destino: string) {
+/**
+ * Copia um arquivo do pedido para a pasta do aluno (bucket de destino pode ser outro).
+ * A foto é reduzida (até 800 px, JPEG): no pedido ela pode ter até 10 MB, mas a pasta
+ * de fotos aceita até 5 MB e ela só aparece pequena (lista do motorista, ficha do aluno).
+ */
+async function copiar(origem: string, bucket: "documentos" | "fotos", destino: string, qual: string) {
   const admin = criarClienteAdmin();
   const { data, error } = await admin.storage.from("documentos").download(origem);
-  if (error || !data) throw new ErroValidacao("Não foi possível copiar um dos documentos. Tente de novo.");
-  const { error: e2 } = await admin.storage.from(bucket).upload(destino, data, { contentType: data.type, upsert: true });
-  if (e2) throw new ErroValidacao("Não foi possível copiar um dos documentos. Tente de novo.");
+  if (error || !data) throw new ErroValidacao(`Não foi possível ler ${qual} do pedido. Tente de novo.`);
+  let arquivo: Blob | Buffer = data;
+  let tipo = data.type;
+  if (bucket === "fotos") {
+    try {
+      arquivo = await sharp(Buffer.from(await data.arrayBuffer()))
+        .rotate()
+        .resize({ width: 800, height: 800, fit: "inside", withoutEnlargement: true })
+        .jpeg({ quality: 82 })
+        .toBuffer();
+      tipo = "image/jpeg";
+    } catch {
+      throw new ErroValidacao("A foto do pedido não abriu (arquivo com defeito ou formato estranho). Peça outra foto ao aluno.");
+    }
+  }
+  const { error: e2 } = await admin.storage.from(bucket).upload(destino, arquivo, { contentType: tipo, upsert: true });
+  if (e2) throw new ErroValidacao(`Não foi possível copiar ${qual} (${e2.message}). Tente de novo.`);
 }
 
 /** Aprova: cria o login do aluno (ativo), copia comprovante e foto, cria o vínculo e devolve a senha provisória. */
@@ -50,12 +69,12 @@ export async function aprovarPreCadastro(_: Estado, fd: FormData): Promise<Estad
     const novo = await criarUsuario({ nome: p.nome, cpf: p.cpf, email, telefone: p.telefone, perfil: "aluno", senhaInicial: "cpf" });
     const ext = (path: string) => path.split(".").pop();
     const comprovante = `${novo.id}/comprovante-${Date.now()}.${ext(p.comprovante_path)}`;
-    const foto = p.foto_path ? `${novo.id}/foto-${Date.now()}.${ext(p.foto_path)}` : null;
+    const foto = p.foto_path ? `${novo.id}/foto-${Date.now()}.jpg` : null;
     const residencia = p.residencia_path ? `${novo.id}/residencia-${Date.now()}.${ext(p.residencia_path)}` : null;
     try {
-      await copiar(p.comprovante_path, "documentos", comprovante);
-      if (residencia) await copiar(p.residencia_path, "documentos", residencia);
-      if (foto) await copiar(p.foto_path, "fotos", foto);
+      await copiar(p.comprovante_path, "documentos", comprovante, "o comprovante da instituição");
+      if (residencia) await copiar(p.residencia_path, "documentos", residencia, "o comprovante de residência");
+      if (foto) await copiar(p.foto_path, "fotos", foto, "a foto");
       const { error: e1 } = await supabase.from("alunos").insert({
         usuario_id: novo.id,
         situacao: "ativo",
