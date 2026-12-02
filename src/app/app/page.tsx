@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CalendarCheck, CalendarX2 } from "lucide-react";
+import { CalendarCheck, CalendarX2, ChevronRight, Repeat2 } from "lucide-react";
 import { exigirPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { Aviso, Vazio, cx } from "@/components/ui";
@@ -24,11 +24,13 @@ export default async function HojeAluno({ searchParams }: { searchParams: Promis
   const hoje = hojeSP();
   const amanha = somarDias(hoje, 1);
 
-  const [{ data: aluno }, { data: deHoje }, { data: deAmanha }, { data: volta2030 }] = await Promise.all([
+  const [{ data: aluno }, { data: deHoje }, { data: deAmanha }, { data: volta2030 }, { data: trocaVolta }] = await Promise.all([
     supabase.from("alunos").select("situacao, matricula_validade").eq("usuario_id", sessao.id).maybeSingle(),
     supabase.rpc("minhas_viagens", { p_data: hoje }),
     supabase.rpc("minhas_viagens", { p_data: amanha }),
     supabase.rpc("minha_volta_2030"),
+    // Volta reservada que ainda dá para trocar por uma mais tarde (depois do prazo, com vaga).
+    supabase.rpc("voltas_para_troca"),
   ]);
 
   // Dias em que o aluno não tem transporte: a viagem nem aparece (RN01).
@@ -94,6 +96,25 @@ export default async function HojeAluno({ searchParams }: { searchParams: Promis
       )}
 
       {aba === "hoje" && volta2030 && <Volta2030Aluno v={volta2030 as MinhaVolta2030} />}
+      {aba === "hoje" && ((trocaVolta ?? []) as { vagas: number; ate: string }[]).some((o) => o.vagas > 0) && (
+        <Link
+          href="/app/trocar-volta"
+          className="flex items-center gap-3 rounded-2xl bg-emerald-50 p-4 text-emerald-950 ring-1 ring-emerald-200 transition-colors hover:bg-emerald-100"
+        >
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white">
+            <Repeat2 className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Vai ficar até mais tarde?</span>
+            <span className="block text-xs text-emerald-800">
+              Troque a sua volta por uma mais tarde, com vaga, até as{" "}
+              {HORA.format(new Date(((trocaVolta ?? []) as { ate: string }[])[0].ate))}.
+            </span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-emerald-600" />
+        </Link>
+      )}
+
 
       {lista.length === 0 ? (
         <Vazio icone={CalendarCheck}>

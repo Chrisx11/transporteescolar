@@ -124,3 +124,22 @@ export async function desistirVolta2030(): Promise<Resultado> {
     return { ok: false, erro: (e as Error).message };
   }
 }
+
+/** Troca a volta reservada por uma mais tarde (depois do prazo, se houver vaga). O ponto decide a linha. */
+export async function trocarVoltaTardia(
+  viagens: string[],
+  ponto: string,
+): Promise<{ ok: true; prefixo: string | null; saida_em: string } | { ok: false; erro: string }> {
+  try {
+    await sessaoComPerfil("aluno");
+    const supabase = await criarClienteServidor();
+    const ids = viagens.filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+    const { data, error } = await supabase.rpc("trocar_volta_tardia", { p_viagens: ids, p_ponto_embarque: ponto });
+    if (error) return { ok: false, erro: mensagemErro(error) };
+    revalidatePath("/app");
+    const r = data as { prefixo: string | null; saida_em: string };
+    return { ok: true, prefixo: r.prefixo, saida_em: r.saida_em };
+  } catch (e) {
+    return { ok: false, erro: (e as Error).message };
+  }
+}
