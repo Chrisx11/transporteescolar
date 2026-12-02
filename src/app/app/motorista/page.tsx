@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, Bus, CalendarCheck, ChevronRight, Clock3, MoveRight, Users } from "lucide-react";
+import { ArrowDownLeft, ArrowRightLeft, ArrowUpRight, Bus, CalendarCheck, ChevronRight, Clock3, MoveRight, Users } from "lucide-react";
 import { exigirPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { Selo, Vazio, cx } from "@/components/ui";
@@ -125,6 +125,14 @@ export default async function InicioMotorista() {
                   >
                     {v.status === "encerrada" ? "Ver lista" : v.status === "em_andamento" ? "Abrir lista" : v.status === "agendada" ? "Ver lista prévia" : "Abrir viagem"}
                     <ChevronRight className="size-4" />
+                  </Link>
+                )}
+                {v.status !== "cancelada" && v.status !== "encerrada" && (
+                  <Link
+                    href={`/app/motorista/viagem/${l.id}?trocar=1`}
+                    className="flex h-10 items-center justify-center gap-2 rounded-xl bg-amber-50 text-sm font-semibold text-amber-800 ring-1 ring-inset ring-amber-200 hover:bg-amber-100"
+                  >
+                    <ArrowRightLeft className="size-4" /> Trocar de ônibus
                   </Link>
                 )}
               </li>

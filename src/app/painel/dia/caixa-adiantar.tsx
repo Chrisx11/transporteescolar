@@ -7,13 +7,50 @@ import type { Estado } from "@/lib/acoes";
 import { marcarAdiantar } from "./acoes";
 
 /** Caixa "Permissão para adiantar rota" (volta 20:30): marcar já salva. */
-export function CaixaAdiantar({ viagem, marcada, bloqueada }: { viagem: string; marcada: boolean; bloqueada?: string }) {
+export function CaixaAdiantar({
+  viagem,
+  marcada,
+  bloqueada,
+  nome,
+}: {
+  viagem: string;
+  marcada: boolean;
+  bloqueada?: string;
+  /** Versão curta (faixa do topo do painel): só o nome da linha. */
+  nome?: string;
+}) {
   const [estado, despachar, pendente] = useActionState<Estado, FormData>(marcarAdiantar, null);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (estado?.erro) toast.error(estado.erro);
     else if (estado?.ok) toast.success(estado.ok);
   }, [estado]);
+
+  if (nome) {
+    return (
+      <form ref={form} action={despachar}>
+        <input type="hidden" name="id" value={viagem} />
+        <input type="hidden" name="marcar" value={marcada ? "nao" : "sim"} />
+        <label
+          className={
+            "flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm ring-1 ring-inset " +
+            (marcada ? "bg-violet-600 font-semibold text-white ring-violet-600" : "bg-white text-violet-950 ring-violet-200 hover:bg-violet-100") +
+            (bloqueada ? " cursor-not-allowed opacity-70" : "")
+          }
+          title={bloqueada}
+        >
+          <input
+            type="checkbox"
+            checked={marcada}
+            disabled={pendente || !!bloqueada}
+            onChange={() => form.current?.requestSubmit()}
+            className="size-4 accent-violet-300"
+          />
+          {nome} {pendente && <Loader2 className="size-3.5 animate-spin" />}
+        </label>
+      </form>
+    );
+  }
 
   return (
     <form ref={form} action={despachar} className="rounded-xl bg-violet-50 px-3 py-2.5 ring-1 ring-violet-100">

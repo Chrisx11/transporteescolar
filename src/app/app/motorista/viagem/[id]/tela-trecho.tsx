@@ -78,7 +78,7 @@ function gravarCache(vdo: string, d: Dados) {
   }
 }
 
-export function TelaTrecho({ vdo }: { vdo: string }) {
+export function TelaTrecho({ vdo, abrirTroca = false }: { vdo: string; abrirTroca?: boolean }) {
   const router = useRouter();
   const supabase = useMemo(() => criarClienteNavegador(), []);
   const [dados, setDados] = useState<Dados | null>(null);
@@ -86,7 +86,7 @@ export function TelaTrecho({ vdo }: { vdo: string }) {
   const [ocupado, setOcupado] = useState(false);
   const [fotos, setFotos] = useState<Record<string, string>>({});
   const [manualPara, setManualPara] = useState<Aluno | null>(null);
-  const [trocando, setTrocando] = useState(false);
+  const [trocando, setTrocando] = useState(abrirTroca);
   const fecharTroca = useCallback(() => setTrocando(false), []);
   const [fila, setFila] = useState(0);
   const [gps, setGps] = useState<"parado" | "enviando" | "erro">("parado");

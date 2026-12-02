@@ -723,16 +723,21 @@ export default async function PainelDoDia({ searchParams }: { searchParams: Prom
               </span>
             </div>
           )}
-          {cidade === "itaperuna" && !volta2030 && daCidade.some((v) => v.podeAdiantar) && (
-            <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl bg-violet-50 px-4 py-3 text-sm text-violet-900 ring-1 ring-violet-200">
-              <span className="font-semibold">Volta 20:30:</span>
-              {daCidade.find((v) => v.adiantar_2030) ? (
-                <span>
-                  permissão para adiantar com a linha <strong>{daCidade.find((v) => v.adiantar_2030)?.nome}</strong>.
-                </span>
-              ) : (
-                <span>nenhuma linha com permissão para adiantar. Abra a linha na tabela e marque “Permissão para adiantar rota”.</span>
-              )}
+          {cidade === "itaperuna" && !volta2030 && daCidade.some((v) => v.podeAdiantar && v.status !== "cancelada") && (
+            <div className="mb-6 flex flex-col gap-2 rounded-2xl bg-violet-50 px-4 py-3 text-sm text-violet-900 ring-1 ring-violet-200">
+              <p>
+                <span className="font-semibold">Permissão para adiantar rota (volta 20:30):</span>{" "}
+                {daCidade.find((v) => v.adiantar_2030)
+                  ? "o motorista da linha marcada pode liberar a volta das 20:30. Marcar outra tira desta."
+                  : "nenhuma linha marcada hoje. Marque a linha do revezamento; o motorista dela é avisado."}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {daCidade
+                  .filter((v) => v.podeAdiantar && v.status !== "cancelada")
+                  .map((v) => (
+                    <CaixaAdiantar key={v.id} viagem={v.id} marcada={v.adiantar_2030} nome={v.nome} />
+                  ))}
+              </div>
             </div>
           )}
 

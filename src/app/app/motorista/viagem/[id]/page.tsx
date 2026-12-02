@@ -9,8 +9,14 @@ export const metadata: Metadata = { title: "Viagem" };
  * presença manual, envio de localização e encerrar. Os dados são carregados
  * no celular e ficam salvos nele para funcionar com sinal fraco.
  */
-export default async function PaginaTrecho({ params }: { params: Promise<{ id: string }> }) {
+export default async function PaginaTrecho({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ trocar?: string }>;
+}) {
   await exigirPerfil("motorista");
   const { id } = await params;
-  return <TelaTrecho vdo={id} />;
+  return <TelaTrecho vdo={id} abrirTroca={(await searchParams).trocar === "1"} />;
 }
