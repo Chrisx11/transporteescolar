@@ -188,7 +188,8 @@ export async function carregarDia(data: string): Promise<ViagemDoDia[]> {
     return {
       ...(v as Omit<ViagemDoDia, "onibus" | "reservas" | "capacidade" | "semPonto" | "semOnibus" | "embarcados" | "faltas" | "naoRetornou" | "alertas" | "voltaDaLinha" | "podeAdiantar" | "linhas">),
       voltaDaLinha: volta ? { id: volta.id, saida_em: volta.saida_em, nome: volta.nome } : null,
-      podeAdiantar: !!modelo?.pode_adiantar,
+      // A permissão para adiantar fica na volta das 22:00 das linhas que podem adiantar.
+      podeAdiantar: v.sentido === "volta" && modelos.some((m) => m.pode_adiantar && m.volta_modelo_id === v.viagem_modelo_id),
       linhas: linhasDaVolta,
       onibus,
       reservas: daViagem.length,

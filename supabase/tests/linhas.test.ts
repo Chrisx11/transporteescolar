@@ -167,9 +167,12 @@ describe("linhas", () => {
     expect(await falhaComo(db, SEMTRANSP, "select definir_adiantar_2030($1, true)", [ids.vC])).toMatch(/pode adiantar/);
     expect(await falhaComo(db, M1, "select definir_adiantar_2030($1, true)", [ids.vA])).toMatch(/Secretaria de Transportes/);
     await como(db, SEMTRANSP, "select definir_adiantar_2030($1, true)", [ids.vA]);
-    await como(db, SEMTRANSP, "select definir_adiantar_2030($1, true)", [ids.vB]);
-    const marcadas = await db.query<{ id: string }>("select id from viagens_dia where data = '2026-10-26' and adiantar_2030");
-    expect(marcadas.rows.map((x) => x.id)).toEqual([ids.vB]);
+    // A permissão fica na volta das 22:00 da linha (marcar a ida vale para a volta dela).
+    let marcadas = await db.query<{ id: string }>("select id from viagens_dia where data = '2026-10-26' and adiantar_2030");
+    expect(marcadas.rows.map((x) => x.id)).toEqual([ids.v22A]);
+    await como(db, SEMTRANSP, "select definir_adiantar_2030($1, true)", [ids.v22B]);
+    marcadas = await db.query<{ id: string }>("select id from viagens_dia where data = '2026-10-26' and adiantar_2030");
+    expect(marcadas.rows.map((x) => x.id)).toEqual([ids.v22B]);
     const aviso = await db.query("select 1 from notificacoes where usuario_id = $1 and evento = 'permissao_adiantar'", [M1]);
     expect(aviso.rows.length).toBe(2);
   });
