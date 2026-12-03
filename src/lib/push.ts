@@ -123,7 +123,7 @@ export async function enviarPendentes(): Promise<{ avisos: number; entregues: nu
           try {
             await webpush.sendNotification({ endpoint: alvo.endpoint, keys: { p256dh: alvo.p256dh, auth: alvo.auth } }, corpo, {
               TTL: 60 * 60 * 6,
-              urgency: n.evento === "onibus_no_ponto" ? "high" : "normal",
+              urgency: n.evento === "onibus_no_ponto" || n.evento === "mensagem_motorista" ? "high" : "normal",
             });
             ok = true;
             usadas.add(alvo.id);

@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { sessaoComPerfil } from "@/lib/auth";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { chavesVapid } from "@/lib/push";
+import { criarClienteServidor } from "@/lib/supabase/server";
+import { mensagemErro } from "@/lib/acoes";
 
 /**
  * Inscrição do celular para receber notificações. A gravação usa a chave de
@@ -82,6 +84,19 @@ export async function alterarLembretes(ativo: boolean): Promise<Resultado> {
     if (error) return { ok: false, erro: "Não foi possível salvar." };
     revalidatePath("/app/notificacoes");
     return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: (e as Error).message };
+  }
+}
+
+/** Motorista: mensagem para os alunos da lista do ônibus dele naquele trecho (push + Avisos). */
+export async function enviarMensagemAlunos(trecho: string, texto: string): Promise<{ ok: true; alunos: number } | { ok: false; erro: string }> {
+  try {
+    await sessaoComPerfil("motorista");
+    const supabase = await criarClienteServidor();
+    const { data, error } = await supabase.rpc("mensagem_motorista", { p_vdo: trecho, p_texto: texto });
+    if (error) return { ok: false, erro: mensagemErro(error) };
+    return { ok: true, alunos: data as number };
   } catch (e) {
     return { ok: false, erro: (e as Error).message };
   }

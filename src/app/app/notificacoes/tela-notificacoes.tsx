@@ -24,23 +24,48 @@ import { useNotificacoes } from "@/lib/notificacoes-push";
 import type { QualApp } from "@/components/instalar-app";
 import { cx } from "@/components/ui";
 import { alterarLembretes, enviarTeste } from "./acoes";
+import { MensagemAlunos, type TrechoMensagem } from "./mensagem-alunos";
+
+export type { TrechoMensagem };
 
 const O_QUE_CHEGA: Record<QualApp, { icone: typeof Bus; texto: string }[]> = {
   aluno: [
-    { icone: Bus, texto: "Seu ônibus (prefixo) quando o prazo fecha, e se ele mudar" },
-    { icone: MapPin, texto: "Quando o ônibus chega a cada ponto até o seu (avisa o primeiro aluno que embarca em cada ponto)" },
-    { icone: Ban, texto: "Viagem cancelada, com ocorrência ou dia sem transporte" },
-    { icone: ArrowDownLeft, texto: "Volta 20:30 liberada, confirmada ou cancelada" },
+    {
+      icone: Bus,
+      texto: "Seu ônibus (prefixo) quando o prazo fecha, e se ele mudar",
+    },
+    {
+      icone: MapPin,
+      texto: "Quando o ônibus chega a cada ponto até o seu (avisa o primeiro aluno que embarca em cada ponto)",
+    },
+    {
+      icone: Ban,
+      texto: "Viagem cancelada, com ocorrência ou dia sem transporte",
+    },
+    {
+      icone: ArrowDownLeft,
+      texto: "Volta 20:30 liberada, confirmada ou cancelada",
+    },
     { icone: GraduationCap, texto: "Matrícula vencendo ou vencida" },
   ],
   motorista: [
-    { icone: UserCheck, texto: "Quando você é escalado ou sai de uma viagem de hoje ou amanhã" },
-    { icone: ClipboardList, texto: "Quando a lista fecha, com quantos alunos vão no seu ônibus" },
+    {
+      icone: UserCheck,
+      texto: "Quando você é escalado ou sai de uma viagem de hoje ou amanhã",
+    },
+    {
+      icone: ClipboardList,
+      texto: "Quando a lista fecha, com quantos alunos vão no seu ônibus",
+    },
     { icone: Ban, texto: "Viagem cancelada" },
+    {
+      icone: Send,
+      texto: "Você também pode mandar mensagem para os alunos da sua lista (acima)",
+    },
   ],
 };
 
-export function TelaNotificacoes({ app, lembretes: lembretesInicial }: { app: QualApp; lembretes: boolean }) {
+export function TelaNotificacoes({ app, lembretes: lembretesInicial, trechos }: { app: QualApp; lembretes: boolean; trechos: TrechoMensagem[] }) {
   const { estado, ocupado, ativar, desativar } = useNotificacoes();
   const [lembretes, setLembretes] = useState(lembretesInicial);
   const [testando, iniciarTeste] = useTransition();
@@ -48,14 +73,35 @@ export function TelaNotificacoes({ app, lembretes: lembretesInicial }: { app: Qu
   const voltar = app === "motorista" ? "/app/motorista" : "/app";
 
   const status = {
-    carregando: { icone: Loader2, titulo: "Verificando…", texto: "", cor: "from-slate-400 to-slate-500" },
-    ativa: { icone: BellRing, titulo: "Ativadas neste celular", texto: "Os avisos do transporte chegam aqui, mesmo com o app fechado.", cor: "from-emerald-500 to-emerald-600" },
-    pendente: { icone: BellOff, titulo: "Desativadas", texto: "Ative para receber os avisos na hora, mesmo com o app fechado.", cor: "from-azul-500 to-azul-700" },
-    desligada: { icone: BellOff, titulo: "Desligadas neste celular", texto: "Você desligou. Os avisos continuam em Avisos, dentro do app.", cor: "from-slate-400 to-slate-500" },
+    carregando: {
+      icone: Loader2,
+      titulo: "Verificando…",
+      texto: "",
+      cor: "from-slate-400 to-slate-500",
+    },
+    ativa: {
+      icone: BellRing,
+      titulo: "Ativadas neste celular",
+      texto: "Os avisos do transporte chegam aqui, mesmo com o app fechado.",
+      cor: "from-emerald-500 to-emerald-600",
+    },
+    pendente: {
+      icone: BellOff,
+      titulo: "Desativadas",
+      texto: "Ative para receber os avisos na hora, mesmo com o app fechado.",
+      cor: "from-azul-500 to-azul-700",
+    },
+    desligada: {
+      icone: BellOff,
+      titulo: "Desligadas neste celular",
+      texto: "Você desligou. Os avisos continuam em Avisos, dentro do app.",
+      cor: "from-slate-400 to-slate-500",
+    },
     negada: {
       icone: BellOff,
       titulo: "Bloqueadas no navegador",
-      texto: "Para liberar: toque no cadeado (ou ⋮) ao lado do endereço → Configurações do site → Notificações → Permitir. No app instalado: ajustes do celular → Apps → Transporte Italva → Notificações.",
+      texto:
+        "Para liberar: toque no cadeado (ou ⋮) ao lado do endereço → Configurações do site → Notificações → Permitir. No app instalado: ajustes do celular → Apps → Transporte Italva → Notificações.",
       cor: "from-red-500 to-red-600",
     },
     precisa_instalar: {
@@ -100,7 +146,10 @@ export function TelaNotificacoes({ app, lembretes: lembretesInicial }: { app: Qu
             disabled={ocupado}
             onClick={async () => {
               const r = await ativar();
-              if (r === "ativa") toast.success("Pronto! Toque em “Enviar teste” para ver como chega.");
+              if (r === "ativa")
+                toast.success(
+                  app === "aluno" ? "Pronto! Toque em “Enviar teste” para ver como chega." : "Pronto! Os avisos do transporte vão chegar neste celular.",
+                );
               else if (r === "negada") toast.error("As notificações foram bloqueadas no navegador.");
               else toast.error("Não foi possível ativar agora. Tente de novo.");
             }}
@@ -120,20 +169,22 @@ export function TelaNotificacoes({ app, lembretes: lembretesInicial }: { app: Qu
         )}
         {estado === "ativa" && (
           <div className="flex w-full flex-col gap-2">
-            <button
-              type="button"
-              disabled={testando}
-              onClick={() =>
-                iniciarTeste(async () => {
-                  const r = await enviarTeste();
-                  if (r.ok) toast.success("Teste enviado! Deve chegar em alguns segundos.");
-                  else toast.error(r.erro);
-                })
-              }
-              className="flex h-12 items-center justify-center gap-2 rounded-xl bg-azul-600 text-base font-semibold text-white active:scale-[0.98] disabled:opacity-60"
-            >
-              {testando ? <Loader2 className="size-5 animate-spin" /> : <Send className="size-5" />} Enviar teste
-            </button>
+            {app === "aluno" && (
+              <button
+                type="button"
+                disabled={testando}
+                onClick={() =>
+                  iniciarTeste(async () => {
+                    const r = await enviarTeste();
+                    if (r.ok) toast.success("Teste enviado! Deve chegar em alguns segundos.");
+                    else toast.error(r.erro);
+                  })
+                }
+                className="flex h-12 items-center justify-center gap-2 rounded-xl bg-azul-600 text-base font-semibold text-white active:scale-[0.98] disabled:opacity-60"
+              >
+                {testando ? <Loader2 className="size-5 animate-spin" /> : <Send className="size-5" />} Enviar teste
+              </button>
+            )}
             <button
               type="button"
               disabled={ocupado}
@@ -148,6 +199,8 @@ export function TelaNotificacoes({ app, lembretes: lembretesInicial }: { app: Qu
           </div>
         )}
       </section>
+
+      {app === "motorista" && <MensagemAlunos trechos={trechos} />}
 
       {app === "aluno" && (
         <section className="rounded-3xl bg-white p-5 shadow-suave">

@@ -16,7 +16,7 @@ export default async function PreviaNotificacoes({ searchParams }: { searchParam
       )}
       <JanelaNotificacoes app={app} />
       <CartaoNotificacoes app={app} />
-      <TelaNotificacoes app={app} lembretes />
+      <TelaNotificacoes app={app} lembretes trechos={app === "motorista" ? [{ viagem_dia_onibus_id: "x", nome: "ONIBUS IFF", sentido: "volta", saida_em: new Date().toISOString(), prefixo: "12", alunos: 32 }] : []} />
     </main>
   );
 }
