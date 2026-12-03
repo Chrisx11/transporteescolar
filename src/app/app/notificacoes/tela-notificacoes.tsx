@@ -23,7 +23,8 @@ import {
 import { useNotificacoes } from "@/lib/notificacoes-push";
 import type { QualApp } from "@/components/instalar-app";
 import { cx } from "@/components/ui";
-import { alterarLembretes, enviarTeste } from "./acoes";
+import { alterarLembretes } from "./acoes";
+import { CaixaEntrada, type Aviso } from "./caixa-entrada";
 import { MensagemAlunos, type TrechoMensagem } from "./mensagem-alunos";
 
 export type { TrechoMensagem };
@@ -65,10 +66,19 @@ const O_QUE_CHEGA: Record<QualApp, { icone: typeof Bus; texto: string }[]> = {
   ],
 };
 
-export function TelaNotificacoes({ app, lembretes: lembretesInicial, trechos }: { app: QualApp; lembretes: boolean; trechos: TrechoMensagem[] }) {
+export function TelaNotificacoes({
+  app,
+  lembretes: lembretesInicial,
+  trechos = [],
+  avisos = [],
+}: {
+  app: QualApp;
+  lembretes: boolean;
+  trechos?: TrechoMensagem[];
+  avisos?: Aviso[];
+}) {
   const { estado, ocupado, ativar, desativar } = useNotificacoes();
   const [lembretes, setLembretes] = useState(lembretesInicial);
-  const [testando, iniciarTeste] = useTransition();
   const [salvando, iniciarSalvar] = useTransition();
   const voltar = app === "motorista" ? "/app/motorista" : "/app";
 
@@ -148,7 +158,7 @@ export function TelaNotificacoes({ app, lembretes: lembretesInicial, trechos }: 
               const r = await ativar();
               if (r === "ativa")
                 toast.success(
-                  app === "aluno" ? "Pronto! Toque em “Enviar teste” para ver como chega." : "Pronto! Os avisos do transporte vão chegar neste celular.",
+                  "Pronto! Os avisos do transporte vão chegar neste celular.",
                 );
               else if (r === "negada") toast.error("As notificações foram bloqueadas no navegador.");
               else toast.error("Não foi possível ativar agora. Tente de novo.");
@@ -169,22 +179,6 @@ export function TelaNotificacoes({ app, lembretes: lembretesInicial, trechos }: 
         )}
         {estado === "ativa" && (
           <div className="flex w-full flex-col gap-2">
-            {app === "aluno" && (
-              <button
-                type="button"
-                disabled={testando}
-                onClick={() =>
-                  iniciarTeste(async () => {
-                    const r = await enviarTeste();
-                    if (r.ok) toast.success("Teste enviado! Deve chegar em alguns segundos.");
-                    else toast.error(r.erro);
-                  })
-                }
-                className="flex h-12 items-center justify-center gap-2 rounded-xl bg-azul-600 text-base font-semibold text-white active:scale-[0.98] disabled:opacity-60"
-              >
-                {testando ? <Loader2 className="size-5 animate-spin" /> : <Send className="size-5" />} Enviar teste
-              </button>
-            )}
             <button
               type="button"
               disabled={ocupado}
@@ -201,6 +195,7 @@ export function TelaNotificacoes({ app, lembretes: lembretesInicial, trechos }: 
       </section>
 
       {app === "motorista" && <MensagemAlunos trechos={trechos} />}
+      {app === "aluno" && <CaixaEntrada avisos={avisos} />}
 
       {app === "aluno" && (
         <section className="rounded-3xl bg-white p-5 shadow-suave">
@@ -249,7 +244,7 @@ export function TelaNotificacoes({ app, lembretes: lembretesInicial, trechos }: 
         </ul>
         {app === "aluno" && (
           <p className="mt-4 flex items-start gap-2 text-xs text-slate-400">
-            <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" /> Tudo também fica guardado em Avisos, dentro do app.
+            <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" /> Tudo também fica guardado em Mensagens, nesta tela.
           </p>
         )}
       </section>

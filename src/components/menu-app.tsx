@@ -33,7 +33,6 @@ const ITENS: Record<QualApp, Item[]> = {
   aluno: [
     { href: "/app", rotulo: "Minhas viagens", icone: CalendarCheck, exato: true },
     { href: "/app/ler-qr", rotulo: "Ler QR code do ônibus", icone: ScanLine },
-    { href: "/app/avisos", rotulo: "Avisos", icone: Bell },
     { href: "/app/historico", rotulo: "Histórico e faltas", icone: History },
     { href: "/app/troca-horario", rotulo: "Trocar horário num dia", icone: Repeat2 },
     { href: "/app/meus-dados", rotulo: "Meus dados", icone: UserRound },
@@ -196,7 +195,7 @@ export function MenuApp({ app, nome, perfil, naoLidos }: { app: QualApp; nome: s
                     >
                       <i.icone className={cx("size-5", ativo(i) ? "text-azul-600" : "text-slate-400")} />
                       <span className="flex-1">{i.rotulo}</span>
-                      {i.href === "/app/avisos" && naoLidos > 0 && (
+                      {i.href === "/app/notificacoes" && app === "aluno" && naoLidos > 0 && (
                         <span className="rounded-full bg-destaque-400 px-2 text-xs font-bold text-azul-950">{naoLidos}</span>
                       )}
                     </Link>

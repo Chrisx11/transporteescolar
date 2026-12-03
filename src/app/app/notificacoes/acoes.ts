@@ -58,24 +58,6 @@ export async function removerInscricao(endpoint: string): Promise<Resultado> {
   }
 }
 
-/** Notificação de teste para o próprio usuário (chega em todos os celulares dele). */
-export async function enviarTeste(): Promise<Resultado> {
-  try {
-    const sessao = await logado();
-    const { error } = await criarClienteAdmin()
-      .from("notificacoes")
-      .insert({
-        usuario_id: sessao.id,
-        evento: "teste",
-        titulo: "Notificações ativadas ✅",
-        conteudo: "É assim que os avisos do transporte vão chegar no seu celular.",
-      });
-    if (error) return { ok: false, erro: "Não foi possível enviar o teste." };
-    return { ok: true };
-  } catch (e) {
-    return { ok: false, erro: (e as Error).message };
-  }
-}
 
 export async function alterarLembretes(ativo: boolean): Promise<Resultado> {
   try {
@@ -97,6 +79,43 @@ export async function enviarMensagemAlunos(trecho: string, texto: string): Promi
     const { data, error } = await supabase.rpc("mensagem_motorista", { p_vdo: trecho, p_texto: texto });
     if (error) return { ok: false, erro: mensagemErro(error) };
     return { ok: true, alunos: data as number };
+  } catch (e) {
+    return { ok: false, erro: (e as Error).message };
+  }
+}
+
+/** Caixa de entrada do aluno: marca uma mensagem como lida. */
+export async function marcarLido(id: number): Promise<Resultado> {
+  try {
+    await sessaoComPerfil("aluno");
+    const { error } = await (await criarClienteServidor()).rpc("marcar_aviso_lido", { p_id: id });
+    if (error) return { ok: false, erro: mensagemErro(error) };
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: (e as Error).message };
+  }
+}
+
+export async function marcarTodosLidos(): Promise<Resultado> {
+  try {
+    await sessaoComPerfil("aluno");
+    const { error } = await (await criarClienteServidor()).rpc("marcar_avisos_lidos");
+    if (error) return { ok: false, erro: mensagemErro(error) };
+    revalidatePath("/app", "layout");
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, erro: (e as Error).message };
+  }
+}
+
+/** Limpa a caixa de entrada: as mensagens somem daqui (o registro continua guardado). */
+export async function limparCaixa(): Promise<Resultado> {
+  try {
+    await sessaoComPerfil("aluno");
+    const { error } = await (await criarClienteServidor()).rpc("limpar_avisos");
+    if (error) return { ok: false, erro: mensagemErro(error) };
+    revalidatePath("/app", "layout");
+    return { ok: true };
   } catch (e) {
     return { ok: false, erro: (e as Error).message };
   }

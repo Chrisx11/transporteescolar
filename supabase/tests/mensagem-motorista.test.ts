@@ -94,3 +94,20 @@ describe("mensagem do motorista", () => {
     expect(await falhaComo(db, M2, "select mensagem_motorista($1, $2)", [ids.vdo2, "x".repeat(301)])).toMatch(/até 300/);
   });
 });
+
+describe("caixa de entrada do aluno", () => {
+  it("marca uma como lida (só a dele) e limpa a caixa sem apagar o registro", async () => {
+    const [{ id }] = await como<{ id: number }>(db, A, "select id from notificacoes where usuario_id = $1 and evento = 'mensagem_motorista'", [A]);
+    await como(db, B, "select marcar_aviso_lido($1)", [id]); // de outro aluno: nada muda
+    expect((await db.query<{ lida_em: string | null }>("select lida_em from notificacoes where id = $1", [id])).rows[0].lida_em).toBeNull();
+    await como(db, A, "select marcar_aviso_lido($1)", [id]);
+    expect((await db.query<{ lida_em: string | null }>("select lida_em from notificacoes where id = $1", [id])).rows[0].lida_em).not.toBeNull();
+
+    const [r] = await como<{ n: number }>(db, A, "select limpar_avisos() as n");
+    expect(r.n).toBeGreaterThan(0);
+    const visiveis = await como(db, A, "select id from notificacoes where usuario_id = $1 and oculta_em is null", [A]);
+    expect(visiveis).toEqual([]);
+    const deB = await como(db, B, "select id from notificacoes where usuario_id = $1 and oculta_em is null", [B]);
+    expect(deB.length).toBeGreaterThan(0);
+  });
+});

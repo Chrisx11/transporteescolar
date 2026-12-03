@@ -33,7 +33,8 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
     .from("notificacoes")
     .select("id", { count: "exact", head: true })
     .eq("usuario_id", sessao.id)
-    .is("lida_em", null);
+    .is("lida_em", null)
+    .is("oculta_em", null);
   const naoLidos = count ?? 0;
 
   return (
@@ -49,7 +50,7 @@ export default async function LayoutApp({ children }: { children: React.ReactNod
           </div>
           <div className="flex items-center gap-2">
             <Link
-              href={sessao.perfil === "aluno" ? "/app/avisos" : "/app/motorista"}
+              href={sessao.perfil === "aluno" ? "/app/notificacoes" : "/app/motorista"}
               className="relative flex size-10 items-center justify-center rounded-xl bg-white/10 ring-1 ring-white/15 transition hover:bg-white/20"
               aria-label={naoLidos ? `${naoLidos} avisos novos` : "Avisos"}
             >

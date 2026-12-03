@@ -37,7 +37,7 @@ export const MANIFESTO = {
     shortcuts: [
       { name: "Ler QR code do ônibus", short_name: "Ler QR", url: "/app/ler-qr?origem=atalho", icons: [{ src: "/icones/aluno-192.png?v=2", sizes: "192x192" }] },
       { name: "Minhas viagens de hoje", short_name: "Hoje", url: "/app?origem=atalho", icons: [{ src: "/icones/aluno-192.png?v=2", sizes: "192x192" }] },
-      { name: "Avisos", url: "/app/avisos?origem=atalho", icons: [{ src: "/icones/aluno-192.png?v=2", sizes: "192x192" }] },
+      { name: "Mensagens", url: "/app/notificacoes?origem=atalho", icons: [{ src: "/icones/aluno-192.png?v=2", sizes: "192x192" }] },
     ],
   },
   motorista: {
