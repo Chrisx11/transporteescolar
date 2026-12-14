@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, CheckCircle2, Search, ChevronRight, ExternalLink, Mail, MailCheck, Send, UserRoundPlus, XCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, ChevronRight, ExternalLink, Mail, MailCheck, Send, UserRoundPlus, XCircle } from "lucide-react";
 import { exigirPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { BotaoEnviar, Formulario } from "@/components/formulario";
-import { Botao, BotaoLink, Campo, Entrada, Selo, Titulo, Vazio, cx } from "@/components/ui";
+import { BotaoLink, Campo, Entrada, Selo, Titulo, Vazio, cx } from "@/components/ui";
+import { FiltroAutomatico } from "@/components/filtro-automatico";
 import { formatarCpf } from "@/lib/cpf";
 import { CIDADES, TURNOS, type Cidade } from "@/lib/rotulos";
 import { dataBR, dataHoraBR } from "@/lib/tempo";
@@ -158,14 +159,11 @@ export default async function PaginaPedidosPasse({ searchParams }: { searchParam
         ))}
       </div>
 
-      <form className="mb-4 flex flex-wrap items-center gap-2" action="/painel/pedidos-passe">
+      <FiltroAutomatico className="mb-4 flex flex-wrap items-center gap-2" action="/painel/pedidos-passe">
         <input type="hidden" name="aba" value={aba} />
-        <Entrada name="q" defaultValue={q} placeholder="Buscar por nome, CPF, e-mail ou telefone" className="max-w-sm" />
-        <Botao type="submit" variante="secundario">
-          <Search /> Buscar
-        </Botao>
+        <Entrada type="search" name="q" defaultValue={q} placeholder="Buscar por nome, CPF, e-mail ou telefone" className="max-w-sm" />
         <span className="text-sm text-slate-500">{total ?? 0} pedido(s)</span>
-      </form>
+      </FiltroAutomatico>
 
       {aba === "aguardando" ? (
         <ListaAguardando lista={lista} naoEnviados={naoEnviados ?? 0} emailPronto={emailConfigurado()} />

@@ -3,7 +3,8 @@ import { ArrowLeft, ArrowRight, FileSpreadsheet, GraduationCap, Trash2 } from "l
 import Link from "next/link";
 import { exigirPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
-import { BotaoLink, Entrada, Selecao, Selo, Tabela, Titulo, Vazio, Botao } from "@/components/ui";
+import { BotaoLink, Entrada, Selecao, Selo, Tabela, Titulo, Vazio } from "@/components/ui";
+import { FiltroAutomatico } from "@/components/filtro-automatico";
 import { Validade } from "@/components/validade";
 import { formatarCpf } from "@/lib/cpf";
 import { SITUACOES_ALUNO } from "@/lib/rotulos";
@@ -92,8 +93,8 @@ export default async function PaginaAlunos({
         Alunos
       </Titulo>
 
-      <form className="mb-4 flex flex-wrap gap-2" action="/painel/alunos">
-        <Entrada name="q" defaultValue={q} placeholder="Buscar por nome ou CPF" className="max-w-sm" />
+      <FiltroAutomatico className="mb-4 flex flex-wrap gap-2" action="/painel/alunos">
+        <Entrada type="search" name="q" defaultValue={q} placeholder="Buscar por nome ou CPF" className="max-w-sm" />
         <Selecao name="situacao" defaultValue={situacao} className="w-44">
           <option value="">Todas as situações</option>
           {Object.entries(SITUACOES_ALUNO).map(([v, r]) => (
@@ -108,10 +109,7 @@ export default async function PaginaAlunos({
           <option value="Itaperuna">Itaperuna</option>
           <option value="Ambos">Ambos (as duas)</option>
         </Selecao>
-        <Botao type="submit" variante="secundario">
-          Buscar
-        </Botao>
-      </form>
+      </FiltroAutomatico>
 
       {lista.length === 0 ? (
         <Vazio icone={GraduationCap}>Nenhum aluno encontrado.</Vazio>

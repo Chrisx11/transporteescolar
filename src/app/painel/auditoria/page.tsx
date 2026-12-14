@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, History, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, History } from "lucide-react";
 import { exigirPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
-import { Botao, Entrada, Selecao, Selo, Tabela, Titulo, Vazio } from "@/components/ui";
+import { Entrada, Selecao, Selo, Tabela, Titulo, Vazio } from "@/components/ui";
+import { FiltroAutomatico } from "@/components/filtro-automatico";
 import { dataHoraBR, hojeSP, somarDias } from "@/lib/tempo";
 
 export const metadata: Metadata = { title: "Auditoria" };
@@ -144,7 +145,7 @@ export default async function PaginaAuditoria({
         Auditoria
       </Titulo>
 
-      <form action="/painel/auditoria" className="mb-4 flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-suave">
+      <FiltroAutomatico action="/painel/auditoria" className="mb-4 flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-suave">
         <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
           Cadastro
           <Selecao name="tabela" defaultValue={tabela} className="w-52">
@@ -177,12 +178,9 @@ export default async function PaginaAuditoria({
         </label>
         <label className="flex flex-1 flex-col gap-1 text-xs font-medium text-slate-500">
           Quem fez
-          <Entrada name="pessoa" defaultValue={pessoa} placeholder="Nome de quem fez" className="min-w-40" />
+          <Entrada type="search" name="pessoa" defaultValue={pessoa} placeholder="Nome de quem fez" className="min-w-40" />
         </label>
-        <Botao type="submit" variante="secundario">
-          <Search /> Filtrar
-        </Botao>
-      </form>
+      </FiltroAutomatico>
 
       {linhas.length === 0 ? (
         <Vazio icone={History}>Nenhuma alteração neste filtro.</Vazio>

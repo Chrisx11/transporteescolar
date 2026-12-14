@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Hourglass, Search, ShieldCheck, UserX } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronLeft, ChevronRight, Hourglass, ShieldCheck, UserX } from "lucide-react";
 import { exigirPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
-import { Botao, Entrada, Estatistica, Selecao, Selo, Tabela, Titulo, Vazio, cx } from "@/components/ui";
+import { Entrada, Estatistica, Selecao, Selo, Tabela, Titulo, Vazio, cx } from "@/components/ui";
+import { FiltroAutomatico } from "@/components/filtro-automatico";
 import { CarregandoLink } from "@/components/carregando-link";
 import { hojeSP, somarDias } from "@/lib/tempo";
 
@@ -138,7 +139,7 @@ export default async function PaginaFaltas({
         ))}
       </div>
 
-      <form action="/painel/faltas" className="mb-4 flex flex-wrap items-end gap-2">
+      <FiltroAutomatico action="/painel/faltas" className="mb-4 flex flex-wrap items-end gap-2">
         <input type="hidden" name="situacao" value={situacao} />
         <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
           De
@@ -158,12 +159,9 @@ export default async function PaginaFaltas({
         </label>
         <label className="flex flex-1 flex-col gap-1 text-xs font-medium text-slate-500">
           Aluno
-          <Entrada name="q" defaultValue={q} placeholder="Buscar pelo nome" className="min-w-48" />
+          <Entrada type="search" name="q" defaultValue={q} placeholder="Buscar pelo nome" className="min-w-48" />
         </label>
-        <Botao type="submit" variante="secundario">
-          <Search /> Filtrar
-        </Botao>
-      </form>
+      </FiltroAutomatico>
 
       {linhas.length === 0 ? (
         <Vazio icone={UserX}>Nenhuma falta neste filtro.</Vazio>

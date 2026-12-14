@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BarChart3, ChevronRight, Download, Filter } from "lucide-react";
+import { BarChart3, ChevronRight, Download } from "lucide-react";
 import { exigirPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
-import { Aviso, Botao, Entrada, Selecao, Tabela, Titulo, Vazio, cx } from "@/components/ui";
+import { Aviso, Entrada, Selecao, Tabela, Titulo, Vazio, cx } from "@/components/ui";
+import { FiltroAutomatico } from "@/components/filtro-automatico";
 import { CarregandoLink } from "@/components/carregando-link";
 import { descreverFiltros, formatar, lerFiltros, relatoriosDo, type Linha } from "@/lib/relatorios";
 import { TURNOS } from "@/lib/rotulos";
@@ -78,7 +79,7 @@ export default async function PaginaRelatorios({ searchParams }: { searchParams:
           </div>
 
           {rel.filtros.length > 0 && (
-            <form action="/painel/relatorios" className="mb-4 flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-suave">
+            <FiltroAutomatico action="/painel/relatorios" className="mb-4 flex flex-wrap items-end gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-suave">
               <input type="hidden" name="r" value={rel.chave} />
               {rel.filtros.includes("periodo") && (
                 <>
@@ -107,7 +108,7 @@ export default async function PaginaRelatorios({ searchParams }: { searchParams:
                   </label>
                   <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
                     Curso
-                    <Entrada name="curso" defaultValue={f.curso} placeholder="Qualquer" className="w-40" />
+                    <Entrada type="search" name="curso" defaultValue={f.curso} placeholder="Qualquer" className="w-40" />
                   </label>
                   <label className="flex flex-col gap-1 text-xs font-medium text-slate-500">
                     Turno
@@ -153,10 +154,7 @@ export default async function PaginaRelatorios({ searchParams }: { searchParams:
                   </Selecao>
                 </label>
               )}
-              <Botao type="submit" variante="secundario">
-                <Filter /> Aplicar
-              </Botao>
-            </form>
+            </FiltroAutomatico>
           )}
 
           {erro ? (

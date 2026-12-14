@@ -14,7 +14,6 @@ import {
   ListChecks,
   MoveRight,
   Plus,
-  RefreshCw,
   RotateCcw,
   ScanLine,
   Shuffle,
@@ -25,6 +24,7 @@ import { exigirPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { AcaoRapida, BotaoEnviar, Formulario } from "@/components/formulario";
 import { Aviso, Entrada, LinkAcao, Selecao, Selo, Titulo, Vazio, cx } from "@/components/ui";
+import { FiltroAutomatico } from "@/components/filtro-automatico";
 import { CIDADES, type Cidade } from "@/lib/rotulos";
 import { DIAS_SEMANA, dataBR, diaSemanaIso, hojeSP, somarDias } from "@/lib/tempo";
 import { STATUS_VIAGEM, tempoRestante } from "@/lib/viagens";
@@ -700,13 +700,10 @@ export default async function PainelDoDia({ searchParams }: { searchParams: Prom
             </Link>
           ))}
         </div>
-        <form action="/painel/dia" className="flex items-center gap-2">
+        <FiltroAutomatico action="/painel/dia" className="flex items-center gap-2">
           <Entrada type="date" name="data" defaultValue={data} className="h-9 w-40" aria-label="Escolher data" />
           {cidade !== "campos" && <input type="hidden" name="cidade" value={cidade} />}
-          <button className="flex h-9 items-center gap-1.5 rounded-xl px-3 text-sm font-medium text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-white">
-            <RefreshCw className="size-3.5" /> Ver
-          </button>
-        </form>
+        </FiltroAutomatico>
         {viagens.length > 0 && (
           <div className="ml-auto flex flex-wrap items-center gap-1.5 text-xs">
             <Numero icone={Bus} valor={daCidade.length} rotulo="viagens" />
