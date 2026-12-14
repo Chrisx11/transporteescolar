@@ -48,7 +48,7 @@ export const MENU: GrupoMenu[] = [
     itens: [
       { href: "/painel/alunos", rotulo: "Alunos", icone: GraduationCap },
       { href: "/painel/pedidos-passe", rotulo: "Pedidos de passe", icone: UserRoundPlus },
-      { href: "/painel/solicitacoes", rotulo: "Justificativas e trocas", icone: FileCheck2 },
+      { href: "/painel/solicitacoes", rotulo: "Solicitações dos alunos", icone: FileCheck2 },
       { href: "/painel/faltas", rotulo: "Faltas", icone: UserX },
       { href: "/painel/relatorios", rotulo: "Relatórios", icone: BarChart3 },
       { href: "/painel/auditoria", rotulo: "Auditoria", icone: History },
@@ -86,7 +86,7 @@ const ROTULOS: Record<string, string> = {
   faltas: "Faltas",
   relatorios: "Relatórios",
   auditoria: "Auditoria",
-  solicitacoes: "Justificativas e trocas",
+  solicitacoes: "Solicitações dos alunos",
 };
 
 /** Monta a trilha a partir do caminho: /painel/alunos/<id> → Início › Alunos › Detalhes. */

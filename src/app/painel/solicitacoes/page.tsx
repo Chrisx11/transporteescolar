@@ -1,17 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowUpRight, Check, FileCheck2, Inbox, Paperclip, Repeat2, X } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, Check, FileCheck2, GraduationCap, Inbox, Paperclip, Repeat2 } from "lucide-react";
 import { exigirPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
-import { AcaoRapida, BotaoEnviar, Formulario } from "@/components/formulario";
-import { Entrada, Selo, Titulo, Vazio, cx } from "@/components/ui";
+import { AcaoRapida } from "@/components/formulario";
+import { Selo, Titulo, Vazio, cx } from "@/components/ui";
 import { CarregandoLink } from "@/components/carregando-link";
 import { dataHoraBR } from "@/lib/tempo";
+import { CartaoRenovacao, type Renovacao } from "./cartao-renovacao";
+import { SITUACAO, NomeAluno, Recusar, type Aluno } from "./partes";
 import { analisarExcecao, analisarJustificativa } from "./acoes";
 
-export const metadata: Metadata = { title: "Justificativas e trocas" };
+export const metadata: Metadata = { title: "Solicitações dos alunos" };
 
-type Aluno = { usuario_id: string; usuario: { nome: string } } | null;
 type Justificativa = {
   id: string;
   motivo: string;
@@ -41,35 +42,12 @@ const CIDADE: Record<string, string> = { campos: "Campos", itaperuna: "Itaperuna
 const DATA = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
 const dataCurta = (d: string) => DATA.format(new Date(d + "T12:00:00Z"));
 const HORA = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
-const SITUACAO: Record<string, { rotulo: string; cor: "amarelo" | "verde" | "vermelho" | "cinza" }> = {
-  pendente: { rotulo: "Em análise", cor: "amarelo" },
-  aprovada: { rotulo: "Aprovada", cor: "verde" },
-  recusada: { rotulo: "Recusada", cor: "vermelho" },
-  cancelada: { rotulo: "Cancelada pelo aluno", cor: "cinza" },
-};
-
 function Decisao({ id, acao, rotuloAprovar }: { id: string; acao: typeof analisarJustificativa; rotuloAprovar: string }) {
   return (
     <div className="flex flex-wrap items-start gap-2 border-t border-slate-100 pt-3">
       <AcaoRapida acao={acao} campos={{ id, aprovar: "sim" }} rotulo={rotuloAprovar} variante="primario" icone={<Check />} />
-      <Formulario acao={acao} className="flex-1 !flex-row !gap-2">
-        <input type="hidden" name="id" value={id} />
-        <input type="hidden" name="aprovar" value="nao" />
-        <Entrada name="resposta" placeholder="Motivo da recusa (o aluno vê)" className="h-8 min-w-48 flex-1 text-xs" required />
-        <BotaoEnviar variante="perigo" className="h-8 rounded-lg px-2.5 text-xs">
-          <X className="size-3.5" /> Recusar
-        </BotaoEnviar>
-      </Formulario>
+      <Recusar id={id} acao={acao} />
     </div>
-  );
-}
-
-function NomeAluno({ aluno }: { aluno: Aluno }) {
-  if (!aluno) return <span className="font-semibold text-slate-900">Aluno</span>;
-  return (
-    <Link href={`/painel/alunos/${aluno.usuario_id}`} className="font-semibold text-slate-900 hover:text-azul-700 hover:underline">
-      {aluno.usuario.nome}
-    </Link>
   );
 }
 
@@ -77,16 +55,24 @@ function NomeAluno({ aluno }: { aluno: Aluno }) {
 export default async function PaginaSolicitacoes({ searchParams }: { searchParams: Promise<{ aba?: string; ver?: string }> }) {
   await exigirPerfil("semeduc");
   const sp = await searchParams;
-  const aba = sp.aba === "trocas" ? "trocas" : "justificativas";
+  const aba = sp.aba === "trocas" || sp.aba === "renovacoes" ? sp.aba : "justificativas";
   const ver = sp.ver === "analisadas" ? "analisadas" : "pendentes";
   const supabase = await criarClienteServidor();
 
   const contar = (tabela: string) => supabase.from(tabela).select("id", { count: "exact", head: true }).eq("status", "pendente");
-  const [{ count: pJust }, { count: pTroca }] = await Promise.all([contar("justificativas"), contar("excecoes")]);
+  const [{ count: pJust }, { count: pTroca }, { count: pRenov }] = await Promise.all([contar("justificativas"), contar("excecoes"), contar("renovacoes_matricula")]);
 
   let justificativas: Justificativa[] = [];
   let excecoes: Excecao[] = [];
+  let renovacoes: Renovacao[] = [];
   const links: Record<string, string> = {};
+  const assinar = async (anexos: string[]) => {
+    if (!anexos.length) return;
+    const { data } = await supabase.storage.from("documentos").createSignedUrls(anexos, 3600);
+    data?.forEach((a) => {
+      if (a.path && a.signedUrl) links[a.path] = a.signedUrl;
+    });
+  };
   if (aba === "justificativas") {
     let q = supabase
       .from("justificativas")
@@ -96,13 +82,18 @@ export default async function PaginaSolicitacoes({ searchParams }: { searchParam
       .limit(100);
     q = ver === "pendentes" ? q.eq("status", "pendente").order("criado_em") : q.neq("status", "pendente").order("analisado_em", { ascending: false });
     justificativas = ((await q).data ?? []) as unknown as Justificativa[];
-    const anexos = justificativas.map((j) => j.anexo_path).filter((x): x is string => !!x);
-    if (anexos.length) {
-      const { data } = await supabase.storage.from("documentos").createSignedUrls(anexos, 3600);
-      data?.forEach((a) => {
-        if (a.path && a.signedUrl) links[a.path] = a.signedUrl;
-      });
-    }
+    await assinar(justificativas.map((j) => j.anexo_path).filter((x): x is string => !!x));
+  } else if (aba === "renovacoes") {
+    let q = supabase
+      .from("renovacoes_matricula")
+      .select(
+        "id, comprovante_path, observacao, validade_anterior, validade_nova, status, resposta, criado_em, aluno:alunos(usuario_id, usuario:usuarios(nome), vinculos:aluno_vinculos(curso, turno, instituicao:instituicoes(nome)))",
+      )
+      .limit(100);
+    q = ver === "pendentes" ? q.eq("status", "pendente").order("criado_em") : q.neq("status", "pendente").order("analisado_em", { ascending: false });
+    renovacoes = ((await q).data ?? []) as unknown as Renovacao[];
+    // O comprovante recusado é apagado: só há link para os pendentes e os aprovados.
+    await assinar(renovacoes.filter((r) => r.status !== "recusada").map((r) => r.comprovante_path));
   } else {
     let q = supabase
       .from("excecoes")
@@ -118,19 +109,20 @@ export default async function PaginaSolicitacoes({ searchParams }: { searchParam
   const ABAS = [
     { chave: "justificativas", rotulo: "Justificativas de falta", icone: FileCheck2, pendentes: pJust ?? 0 },
     { chave: "trocas", rotulo: "Trocas de horário", icone: Repeat2, pendentes: pTroca ?? 0 },
+    { chave: "renovacoes", rotulo: "Renovação de matrícula", icone: GraduationCap, pendentes: pRenov ?? 0 },
   ];
 
   return (
     <>
       <Titulo
         icone={Inbox}
-        descricao="Pedidos feitos pelos alunos no app. Aprovada, a falta vira justificada (ou a troca de horário passa a valer naquele dia) e o aluno é avisado no celular."
+        descricao="Pedidos feitos pelos alunos no app. Aprovada, a falta vira justificada, a troca passa a valer naquele dia ou a matrícula ganha a nova validade. O aluno é avisado no celular."
       >
-        Justificativas e trocas
+        Solicitações dos alunos
       </Titulo>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="inline-flex rounded-xl bg-slate-100 p-1">
+        <div className="inline-flex flex-wrap rounded-xl bg-slate-100 p-1">
           {ABAS.map((a) => (
             <Link
               key={a.chave}
@@ -234,6 +226,17 @@ export default async function PaginaSolicitacoes({ searchParams }: { searchParam
                 </div>
               );
             })}
+          </div>
+        ))}
+
+      {aba === "renovacoes" &&
+        (renovacoes.length === 0 ? (
+          <Vazio icone={GraduationCap}>{ver === "pendentes" ? "Nenhuma renovação esperando análise." : "Nenhuma renovação analisada ainda."}</Vazio>
+        ) : (
+          <div className="grid gap-3 lg:grid-cols-2">
+            {renovacoes.map((r) => (
+              <CartaoRenovacao key={r.id} r={r} link={links[r.comprovante_path]} />
+            ))}
           </div>
         ))}
     </>

@@ -41,6 +41,8 @@ const ICONE: Record<string, { icone: typeof Bell; cor: string }> = {
   lembrete_reserva: { icone: CalendarClock, cor: "bg-amber-50 text-amber-600" },
   matricula_vencendo: { icone: GraduationCap, cor: "bg-amber-50 text-amber-600" },
   matricula_vencida: { icone: GraduationCap, cor: "bg-red-50 text-red-600" },
+  renovacao_aprovada: { icone: GraduationCap, cor: "bg-emerald-50 text-emerald-600" },
+  renovacao_recusada: { icone: XCircle, cor: "bg-red-50 text-red-600" },
   mensagem_motorista: { icone: MessageSquareText, cor: "bg-azul-50 text-azul-600" },
   teste: { icone: BellRing, cor: "bg-azul-50 text-azul-600" },
   justificativa_aprovada: { icone: ShieldCheck, cor: "bg-emerald-50 text-emerald-600" },

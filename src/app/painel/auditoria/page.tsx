@@ -26,6 +26,7 @@ const TABELAS: Record<string, string> = {
   pre_cadastros: "Pedidos de passe",
   justificativas: "Justificativas de falta",
   excecoes: "Trocas de horário",
+  renovacoes_matricula: "Renovações de matrícula",
   frequencia: "Frequência",
   onibus: "Ônibus",
   motoristas: "Motoristas",
@@ -40,7 +41,7 @@ const TABELAS: Record<string, string> = {
   reservas: "Reservas",
 };
 const DO_PERFIL: Record<string, string[]> = {
-  semeduc: ["alunos", "aluno_vinculos", "aluno_viagens", "aluno_pontos_volta", "grade_semanal", "anotacoes_aluno", "instituicoes", "semestres", "calendario", "pre_cadastros", "justificativas", "excecoes", "frequencia", "usuarios"],
+  semeduc: ["alunos", "aluno_vinculos", "aluno_viagens", "aluno_pontos_volta", "grade_semanal", "anotacoes_aluno", "instituicoes", "semestres", "calendario", "pre_cadastros", "justificativas", "excecoes", "renovacoes_matricula", "frequencia", "usuarios"],
   semtransp: ["onibus", "motoristas", "pontos", "viagem_pontos", "viagens_modelo", "escala_modelo", "parametros", "viagens_dia", "viagem_dia_onibus", "embarques", "usuarios"],
 };
 const ACOES: Record<string, { rotulo: string; cor: "verde" | "azul" | "vermelho" }> = {

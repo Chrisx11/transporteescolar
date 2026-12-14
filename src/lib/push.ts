@@ -81,7 +81,10 @@ function destino(n: Pendente): { url: string; tag: string } {
       return { url: "/app/troca-horario", tag: `${n.evento}-${n.id}` };
     case "matricula_vencendo":
     case "matricula_vencida":
-      return { url: "/app/notificacoes", tag: "matricula" };
+    case "renovacao_recusada":
+      return { url: "/app/renovar-matricula", tag: "matricula" };
+    case "renovacao_aprovada":
+      return { url: "/app", tag: "matricula" };
     default:
       return { url: n.evento.startsWith("volta_2030") ? "/app" : "/app/notificacoes", tag: `${n.evento}-${n.id}` };
   }

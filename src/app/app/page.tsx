@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CalendarCheck, CalendarX2, ChevronRight, Repeat2 } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarX2, ChevronRight, Repeat2 } from "lucide-react";
 import { exigirPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { Aviso, Vazio, cx } from "@/components/ui";
@@ -24,13 +24,15 @@ export default async function HojeAluno({ searchParams }: { searchParams: Promis
   const hoje = hojeSP();
   const amanha = somarDias(hoje, 1);
 
-  const [{ data: aluno }, { data: deHoje }, { data: deAmanha }, { data: volta2030 }, { data: trocaVolta }] = await Promise.all([
+  const [{ data: aluno }, { data: deHoje }, { data: deAmanha }, { data: volta2030 }, { data: trocaVolta }, { data: renovacao }, { data: antecedencia }] = await Promise.all([
     supabase.from("alunos").select("situacao, matricula_validade").eq("usuario_id", sessao.id).maybeSingle(),
     supabase.rpc("minhas_viagens", { p_data: hoje }),
     supabase.rpc("minhas_viagens", { p_data: amanha }),
     supabase.rpc("minha_volta_2030"),
     // Volta reservada que ainda dá para trocar por uma mais tarde (depois do prazo, com vaga).
     supabase.rpc("voltas_para_troca"),
+    supabase.from("renovacoes_matricula").select("id").eq("aluno_id", sessao.id).eq("status", "pendente").limit(1),
+    supabase.from("parametros").select("valor").eq("chave", "renovacao_antecedencia_dias").maybeSingle(),
   ]);
 
   // Dias em que o aluno não tem transporte: a viagem nem aparece (RN01).
@@ -49,7 +51,11 @@ export default async function HojeAluno({ searchParams }: { searchParams: Promis
     (pontosBrutos[p.viagem_dia_id] ??= { embarque: [], desembarque: [] })[p.tipo].push({ id: p.ponto_id, nome: p.nome, cidade: p.cidade, ordem: p.ordem });
   }
   const { lista, pontos } = agruparVoltas(listaBruta, pontosBrutos);
-  const vencida = aluno?.matricula_validade && aluno.matricula_validade < hoje;
+  const validade = aluno?.situacao === "ativo" ? (aluno.matricula_validade as string | null) : null;
+  const vencida = !!validade && validade < hoje;
+  // Perto de vencer (ou vencida): leva à tela de enviar o comprovante novo.
+  const renovar = !!validade && validade <= somarDias(hoje, Number(antecedencia?.valor) || 30);
+  const renovacaoEnviada = !!renovacao?.length;
 
   return (
     <div className="flex flex-col gap-4">
@@ -89,10 +95,31 @@ export default async function HojeAluno({ searchParams }: { searchParams: Promis
 
       {aluno?.situacao === "pendente" && <Aviso tipo="alerta">Seu cadastro está em análise pela Secretaria de Educação.</Aviso>}
       {aluno?.situacao === "inativo" && <Aviso tipo="erro">Seu cadastro está inativo. Procure a Secretaria de Educação.</Aviso>}
-      {vencida && (
-        <Aviso tipo="erro">
-          Sua matrícula venceu em {dataBR(aluno.matricula_validade)}. Envie um comprovante novo para voltar a reservar.
-        </Aviso>
+      {renovar && (
+        <Link
+          href="/app/renovar-matricula"
+          className={cx(
+            "flex items-center gap-3 rounded-2xl p-4 ring-1 transition-colors",
+            vencida ? "bg-red-50 text-red-950 ring-red-200 hover:bg-red-100" : "bg-amber-50 text-amber-950 ring-amber-200 hover:bg-amber-100",
+          )}
+        >
+          <span className={cx("flex size-10 shrink-0 items-center justify-center rounded-xl text-white", vencida ? "bg-red-600" : "bg-amber-500")}>
+            <CalendarClock className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">
+              Sua matrícula {vencida ? "venceu" : "vence"} em {dataBR(validade)}
+            </span>
+            <span className="block text-xs opacity-80">
+              {renovacaoEnviada
+                ? "Comprovante enviado. A Secretaria de Educação está analisando."
+                : vencida
+                  ? "Envie o comprovante novo para voltar a reservar."
+                  : "Envie o comprovante novo para não ficar sem reservar."}
+            </span>
+          </span>
+          <ChevronRight className="size-5 shrink-0 opacity-60" />
+        </Link>
       )}
 
       {aba === "hoje" && volta2030 && <Volta2030Aluno v={volta2030 as MinhaVolta2030} />}
