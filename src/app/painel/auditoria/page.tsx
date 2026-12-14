@@ -34,6 +34,7 @@ const TABELAS: Record<string, string> = {
   viagem_pontos: "Pontos das viagens",
   viagens_modelo: "Linhas e horários",
   escala_modelo: "Escala semanal",
+  aulas_excepcionais: "Aulas Excepcionais",
   parametros: "Parâmetros",
   viagens_dia: "Viagens do dia",
   viagem_dia_onibus: "Ônibus da viagem do dia",
@@ -42,7 +43,7 @@ const TABELAS: Record<string, string> = {
 };
 const DO_PERFIL: Record<string, string[]> = {
   semeduc: ["alunos", "aluno_vinculos", "aluno_viagens", "aluno_pontos_volta", "grade_semanal", "anotacoes_aluno", "instituicoes", "semestres", "calendario", "pre_cadastros", "justificativas", "excecoes", "renovacoes_matricula", "frequencia", "usuarios"],
-  semtransp: ["onibus", "motoristas", "pontos", "viagem_pontos", "viagens_modelo", "escala_modelo", "parametros", "viagens_dia", "viagem_dia_onibus", "embarques", "usuarios"],
+  semtransp: ["onibus", "motoristas", "pontos", "viagem_pontos", "viagens_modelo", "escala_modelo", "aulas_excepcionais", "parametros", "viagens_dia", "viagem_dia_onibus", "embarques", "usuarios"],
 };
 const ACOES: Record<string, { rotulo: string; cor: "verde" | "azul" | "vermelho" }> = {
   INSERT: { rotulo: "Criou", cor: "verde" },

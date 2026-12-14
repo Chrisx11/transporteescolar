@@ -10,7 +10,7 @@ export const metadata: Metadata = { title: "Trocar horário" };
 export default async function PaginaTrocaHorario() {
   const sessao = await exigirPerfil("aluno");
   const supabase = await criarClienteServidor();
-  const [{ data: modelos }, { data: pedidos }, { data: p }] = await Promise.all([
+  const [{ data: modelos }, { data: pedidos }, { data: p }, { data: aulas }] = await Promise.all([
     supabase
       .from("viagens_modelo")
       .select("id, nome, cidade, sentido, hora_saida, dias_semana")
@@ -25,12 +25,10 @@ export default async function PaginaTrocaHorario() {
       .order("data", { ascending: false })
       .limit(30),
     supabase.from("parametros").select("valor").eq("chave", "excecao_antecedencia_max_dias").maybeSingle(),
+    // Sábados e domingos liberados (aulas excepcionais).
+    supabase.from("aulas_excepcionais").select("data, viagens").gte("data", hojeSP()),
   ]);
   const hoje = hojeSP();
-  // Cada linha tem a sua volta; para o aluno, uma volta por horário ("Volta 22:00").
-  const lista = ((modelos ?? []) as Modelo[]).filter(
-    (m, i, todos) => m.sentido === "ida" || todos.findIndex((x) => x.sentido === "volta" && x.cidade === m.cidade && x.hora_saida === m.hora_saida) === i,
-  );
   const comVolta = (m: Modelo) => (m.sentido === "volta" ? { ...m, nome: `Volta ${m.hora_saida.slice(0, 5)}` } : m);
   const listaPedidos = ((pedidos ?? []) as unknown as Pedido[]).map((p) => ({
     ...p,
@@ -38,9 +36,10 @@ export default async function PaginaTrocaHorario() {
   }));
   return (
     <TelaTrocaHorario
-      modelos={lista.map(comVolta)}
+      modelos={((modelos ?? []) as Modelo[]).map(comVolta)}
       pedidos={listaPedidos}
       hoje={hoje}
+      liberadas={Object.fromEntries((aulas ?? []).map((a) => [a.data as string, a.viagens as string[]]))}
       maximo={somarDias(hoje, Number(p?.valor ?? 60))}
     />
   );

@@ -35,7 +35,20 @@ const STATUS = {
   cancelada: { rotulo: "Cancelada", cor: "bg-slate-100 text-slate-500", icone: XCircle },
 };
 
-export function TelaTrocaHorario({ modelos, pedidos, hoje, maximo }: { modelos: Modelo[]; pedidos: Pedido[]; hoje: string; maximo: string }) {
+export function TelaTrocaHorario({
+  modelos,
+  pedidos,
+  hoje,
+  maximo,
+  liberadas,
+}: {
+  modelos: Modelo[];
+  pedidos: Pedido[];
+  hoje: string;
+  maximo: string;
+  /** Aulas excepcionais: data → viagens liberadas. */
+  liberadas?: Record<string, string[]>;
+}) {
   const router = useRouter();
   const [data, setData] = useState("");
   const [ida, setIda] = useState("");
@@ -44,12 +57,17 @@ export function TelaTrocaHorario({ modelos, pedidos, hoje, maximo }: { modelos: 
   const [enviando, iniciar] = useTransition();
   const [janela, confirmar] = useConfirmacao();
 
-  // Só as viagens que acontecem no dia da semana escolhido.
+  // Só as viagens que acontecem no dia da semana escolhido (ou liberadas naquela data).
   const doDia = useMemo(() => {
     if (!data) return [];
     const dia = diaSemanaIso(data);
-    return modelos.filter((m) => m.dias_semana.includes(dia));
-  }, [data, modelos]);
+    return (
+      modelos
+        .filter((m) => m.dias_semana.includes(dia) || liberadas?.[data]?.includes(m.id))
+        // Cada linha tem a sua volta; para o aluno, uma volta por horário ("Volta 22:00").
+        .filter((m, i, todos) => m.sentido === "ida" || todos.findIndex((x) => x.sentido === "volta" && x.cidade === m.cidade && x.hora_saida === m.hora_saida) === i)
+    );
+  }, [data, modelos, liberadas]);
   const idas = doDia.filter((m) => m.sentido === "ida");
   const idaEscolhida = idas.find((m) => m.id === ida);
   // Com ida escolhida, a volta precisa ser da mesma cidade e sair depois.
