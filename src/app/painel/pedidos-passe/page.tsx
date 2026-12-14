@@ -335,7 +335,7 @@ function ListaAguardando({ lista, naoEnviados, emailPronto }: { lista: Pedido[];
         <Vazio icone={UserRoundPlus}>Nenhum aluno aguardando complemento.</Vazio>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-suave">
-          <table className="w-full min-w-[860px] text-left text-sm">
+          <table className="w-full min-w-[1040px] text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="px-4 py-2.5">Aluno</th>
@@ -375,15 +375,16 @@ function ListaAguardando({ lista, naoEnviados, emailPronto }: { lista: Pedido[];
                       </p>
                     )}
                   </td>
-                  <td className="px-4 py-2.5">
-                    <div className="flex flex-wrap justify-end gap-1.5">
+                  <td className="px-4 py-2.5 align-middle">
+                    {/* Colunas fixas: os botões ficam alinhados de uma linha para a outra, qualquer que seja o texto. */}
+                    <div className="ml-auto grid w-max grid-cols-[10rem_7rem_7.5rem] gap-1.5 whitespace-nowrap [&>button]:justify-center [&>form>button]:w-full [&>form>button]:gap-1.5">
                       <CopiarLink id={p.id} jaEnviado={!!p.email_enviado_em} />
                       {emailPronto && p.email && (
                         <AcaoRapida
                           acao={enviarLinkPedido}
                           campos={{ id: p.id }}
                           rotulo={p.email_enviado_em ? "Reenviar" : "Enviar e-mail"}
-                          variante="fantasma"
+                          variante="secundario"
                           confirmar={p.email_enviado_em ? "Reenviar? O link anterior deixa de valer." : undefined}
                         />
                       )}
