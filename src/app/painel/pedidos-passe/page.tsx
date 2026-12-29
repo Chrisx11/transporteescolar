@@ -67,7 +67,7 @@ const POR_PAGINA = 50;
 const COLUNAS_BASE = "id, nome, cpf, telefone, email, cidade, instituicao_outra, curso, periodo, turno, status, origem, linha, dias, observacao, criado_em, ida_modelo_id, volta_modelo_id, instituicao:instituicoes(nome)";
 const COLUNAS = {
   aguardando: "id, nome, telefone, email, cidade, instituicao_outra, curso, linha, dias, email_enviado_em, email_erro, instituicao:instituicoes(nome)",
-  pendente: `${COLUNAS_BASE}, data_nascimento, endereco, bairro, cpf_path, comprovante_path, residencia_path, foto_path`,
+  pendente: `${COLUNAS_BASE}, data_nascimento, endereco, bairro, cpf_path, comprovante_path, residencia_path, foto_path, aluno_id`,
   aprovado: `${COLUNAS_BASE}, aluno_id, analisado_em`,
   recusado: `${COLUNAS_BASE}, motivo, analisado_em`,
 } as const;
@@ -129,6 +129,14 @@ export default async function PaginaPedidosPasse({ searchParams }: { searchParam
       if (a.path && a.signedUrl) links[a.path] = a.signedUrl;
     });
   }
+  // Pedidos que voltaram para análise: o aluno já tem login (e-mail e validade atuais vêm do cadastro).
+  const idsContas = aba === "pendente" ? lista.map((p) => p.aluno_id).filter((x): x is string => !!x) : [];
+  const { data: contas } = idsContas.length
+    ? await supabase.from("alunos").select("usuario_id, matricula_validade, usuario:usuarios(email)").in("usuario_id", idsContas)
+    : { data: [] };
+  const jaTemAcesso = new Map(
+    ((contas ?? []) as unknown as { usuario_id: string; matricula_validade: string | null; usuario: { email: string | null } }[]).map((c) => [c.usuario_id, c]),
+  );
   const fimSemestre = `${new Date().getFullYear()}-12-31`;
 
   return (
@@ -184,6 +192,7 @@ export default async function PaginaPedidosPasse({ searchParams }: { searchParam
                   </span>
                 </span>
                 {p.origem === "planilha" ? <Selo cor="azul">da planilha</Selo> : <Selo cor="amarelo">novo cadastro</Selo>}
+                {p.status === "pendente" && p.aluno_id && <Selo cor="verde">já tem acesso</Selo>}
                 <span className="hidden text-xs text-slate-500 sm:block">{dataHoraBR(p.criado_em)}</span>
                 {p.status === "aprovado" && <Selo cor="verde">aprovado</Selo>}
                 {p.status === "recusado" && <Selo cor="vermelho">recusado</Selo>}
@@ -221,7 +230,7 @@ export default async function PaginaPedidosPasse({ searchParams }: { searchParam
                     </div>
                   )}
                   {p.status === "recusado" && <Dado rotulo="Motivo da recusa" valor={p.motivo} />}
-                  {p.status === "aprovado" && p.aluno_id && (
+                  {p.aluno_id && (
                     <p className="sm:col-span-2">
                       <Link href={`/painel/alunos/${p.aluno_id}`} className="font-semibold text-azul-700 hover:underline">
                         Abrir o cadastro do aluno →
@@ -235,13 +244,13 @@ export default async function PaginaPedidosPasse({ searchParams }: { searchParam
                     <Formulario acao={aprovarPreCadastro} className="gap-3 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
                       <input type="hidden" name="id" value={p.id} />
                       <Campo rotulo="Matrícula válida até" ajuda="Conforme o comprovante enviado.">
-                        <Entrada name="matricula_validade" type="date" defaultValue={fimSemestre} required />
+                        <Entrada name="matricula_validade" type="date" defaultValue={jaTemAcesso.get(p.aluno_id ?? "")?.matricula_validade ?? fimSemestre} required />
                       </Campo>
                       <Campo rotulo="E-mail do aluno" ajuda="Corrija se estiver errado ou se já for usado por outro login.">
-                        <Entrada name="email" type="email" defaultValue={p.email ?? ""} required />
+                        <Entrada name="email" type="email" defaultValue={jaTemAcesso.get(p.aluno_id ?? "")?.usuario.email ?? p.email ?? ""} required />
                       </Campo>
                       <BotaoEnviar className="bg-emerald-600 hover:bg-emerald-700">
-                        <CheckCircle2 /> Aprovar e criar acesso
+                        <CheckCircle2 /> {p.aluno_id ? "Aprovar" : "Aprovar e criar acesso"}
                       </BotaoEnviar>
                     </Formulario>
                     <Formulario acao={recusarPreCadastro} confirmar="Recusar este cadastro? Os documentos enviados serão apagados." className="gap-2">

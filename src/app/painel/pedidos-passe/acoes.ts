@@ -6,7 +6,7 @@ import { sessaoComPerfil } from "@/lib/auth";
 import { criarClienteServidor } from "@/lib/supabase/server";
 import { criarClienteAdmin } from "@/lib/supabase/admin";
 import { campo, campoObrigatorio, ErroValidacao, executar, type Estado } from "@/lib/acoes";
-import { criarUsuario } from "@/lib/usuarios";
+import { atualizarUsuario, criarUsuario } from "@/lib/usuarios";
 import { diasDoTexto } from "@/lib/dias";
 import { DIAS_VALIDADE_LINK, linkCompletar, novoCodigo, urlDoSite } from "@/lib/codigo-link";
 import { emailCadastroAprovado, emailCadastroRecusado, emailCompletarPedido, emailConfigurado, enviarEmails, loteDeEnvio, type Email } from "@/lib/email";
@@ -61,11 +61,15 @@ export async function aprovarPreCadastro(_: Estado, fd: FormData): Promise<Estad
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ErroValidacao("E-mail inválido.");
     if (email) {
       const { data: emUso } = await criarClienteAdmin().from("usuarios").select("id").eq("email", email).maybeSingle();
-      if (emUso) {
+      if (emUso && emUso.id !== p.aluno_id) {
         throw new ErroValidacao("Este e-mail já é usado por outro login. Troque o e-mail do aluno no campo acima e aprove de novo.");
       }
     }
     if (email !== p.email) await supabase.from("pre_cadastros").update({ email }).eq("id", id);
+
+    // Pedido que voltou para análise: o aluno já tem login e cadastro. Só reativa, sem mexer em
+    // senha, documentos, curso ou rotas (podem ter sido ajustados depois da primeira aprovação).
+    if (p.aluno_id) return reaprovar(p.id, p.aluno_id, email, validade, sessao.id);
 
     const novo = await criarUsuario({ nome: p.nome, cpf: p.cpf, email, telefone: p.telefone, perfil: "aluno", senhaInicial: "cpf" });
     const ext = (path: string) => path.split(".").pop();
@@ -120,6 +124,37 @@ export async function aprovarPreCadastro(_: Estado, fd: FormData): Promise<Estad
   });
 }
 
+async function reaprovar(pedido: string, alunoId: string, email: string | null, validade: string, analista: string): Promise<Estado> {
+  const supabase = await criarClienteServidor();
+  const { data: u, error } = await supabase.from("usuarios").select("nome, email, telefone, troca_senha_obrigatoria").eq("id", alunoId).single();
+  if (error) throw error;
+  if (email && email !== u.email) await atualizarUsuario(alunoId, { nome: u.nome, email, telefone: u.telefone });
+  const { data: mudou, error: e1 } = await supabase
+    .from("alunos")
+    .update({ situacao: "ativo", motivo_devolucao: null, matricula_validade: validade })
+    .eq("usuario_id", alunoId)
+    .select("usuario_id");
+  if (e1) throw e1;
+  if (!mudou?.length) throw new ErroValidacao("O cadastro deste aluno não foi encontrado.");
+  const { error: e2 } = await supabase
+    .from("pre_cadastros")
+    .update({ status: "aprovado", analisado_por: analista, analisado_em: new Date().toISOString() })
+    .eq("id", pedido);
+  if (e2) throw e2;
+  revalidatePath("/painel/pedidos-passe");
+  revalidatePath("/painel/alunos", "layout");
+
+  // Quem já entrou usa a senha dele: aviso no app. Quem nunca entrou recebe o e-mail do primeiro acesso.
+  let aviso = " O aluno foi avisado no app.";
+  if (u.troca_senha_obrigatoria) aviso = await avisarPorEmail(email ? emailCadastroAprovado(u.nome, email, await urlDoSite()) : null);
+  else await avisarNoApp(alunoId, "cadastro_aprovado", "Cadastro aprovado", "A Secretaria de Educação aprovou o seu cadastro. Você já pode reservar as viagens.");
+  return { ok: `Pedido aprovado. O aluno já tinha acesso e continua com a mesma senha e as mesmas rotas.${aviso}`, dados: { aluno_id: alunoId } };
+}
+
+async function avisarNoApp(usuario: string, evento: string, titulo: string, conteudo: string) {
+  await criarClienteAdmin().from("notificacoes").insert({ usuario_id: usuario, evento, titulo, conteudo });
+}
+
 /** Recusa com motivo e apaga os documentos enviados (LGPD: não guardar sem necessidade). */
 export async function recusarPreCadastro(_: Estado, fd: FormData): Promise<Estado> {
   return executar(async () => {
@@ -127,7 +162,7 @@ export async function recusarPreCadastro(_: Estado, fd: FormData): Promise<Estad
     const id = campoObrigatorio(fd, "id", "id");
     const motivo = campoObrigatorio(fd, "motivo", "Motivo");
     const supabase = await criarClienteServidor();
-    const { data: p, error } = await supabase.from("pre_cadastros").select("status, nome, email, cpf_path, comprovante_path, residencia_path, foto_path").eq("id", id).single();
+    const { data: p, error } = await supabase.from("pre_cadastros").select("status, nome, email, aluno_id, cpf_path, comprovante_path, residencia_path, foto_path").eq("id", id).single();
     if (error) throw error;
     if (p.status !== "pendente") throw new ErroValidacao("Este cadastro já foi analisado.");
     const { error: e1 } = await supabase
@@ -135,10 +170,20 @@ export async function recusarPreCadastro(_: Estado, fd: FormData): Promise<Estad
       .update({ status: "recusado", motivo, analisado_por: sessao.id, analisado_em: new Date().toISOString() })
       .eq("id", id);
     if (e1) throw e1;
+    // Pedido que voltou para análise: o login continua existindo, mas o aluno deixa de reservar.
+    if (p.aluno_id) {
+      const { error: e2 } = await supabase.from("alunos").update({ situacao: "inativo", motivo_devolucao: motivo }).eq("usuario_id", p.aluno_id);
+      if (e2) throw e2;
+    }
     await criarClienteAdmin()
       .storage.from("documentos")
       .remove([p.cpf_path, p.comprovante_path, p.residencia_path, p.foto_path].filter((x): x is string => !!x));
     revalidatePath("/painel/pedidos-passe");
+    if (p.aluno_id) {
+      revalidatePath("/painel/alunos", "layout");
+      await avisarNoApp(p.aluno_id, "cadastro_recusado", "Cadastro não aprovado", `Motivo: ${motivo}. Procure a Secretaria de Educação.`);
+      return { ok: "Cadastro recusado. O aluno ficou inativo e foi avisado no app." };
+    }
     const aviso = await avisarPorEmail(p.email ? emailCadastroRecusado(p.nome, p.email, motivo, await urlDoSite()) : null);
     return { ok: `Cadastro recusado.${aviso}` };
   });

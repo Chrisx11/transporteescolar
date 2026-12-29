@@ -43,3 +43,4 @@ next-env.d.ts
 
 # acessos de teste gerados por scripts/dados-teste.mjs
 *.local.md
+*.local.json
